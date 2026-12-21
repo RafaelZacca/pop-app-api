@@ -1,0 +1,52 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
+    # SQL Server images are amd64 only; on Apple Silicon this runs under Rosetta.
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
+    ports:
+      # Local tools only: never expose the dev "sa" login on other interfaces.
+      - "127.0.0.1:${MSSQL_PORT:-1433}:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -b -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    build: .
+    # Run tini as PID 1 for signal forwarding and zombie reaping. Without it, dotnet is PID 1,
+    # and the kernel drops default-action signals sent to PID 1 (e.g. SIGABRT from abort()).
+    init: true
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Server=db,1433;Database=PopApp;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};
+      Security__JwtKey: ${JWT_KEY:?Set JWT_KEY in .env (see .env.example)}
+      Security__AudDKey: ${AUDD_KEY:-}
+      Security__LastFMKey: ${LASTFM_KEY:-}
+      Api__Url: ${API_URL:-http://localhost:5080/}
+      Api__AudDUrl: https://api.audd.io/
+      Api__LastFMUrl: http://ws.audioscrobbler.com/2.0/
+      Database__MigrateOnStartup: "true"
+    ports:
+      - "${API_PORT:-5080}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # aspnet:5.0 has no curl/wget (and its Debian 10 apt sources are archived), so probe with bash's /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  mssql-data:

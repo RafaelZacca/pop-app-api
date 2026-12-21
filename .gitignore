@@ -38,3 +38,6 @@ msbuild.wrn
 
 # Local Appsettings
 *appsettings.Local.json
+
+# Docker Compose local environment
+.env
