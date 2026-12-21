@@ -46,6 +46,8 @@ namespace API
 
             services.AddControllers();
 
+            services.AddHealthChecks();
+
             services.AddSwaggerGen(swaggerGen =>
             {
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
@@ -79,6 +81,7 @@ namespace API
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
+                endpoints.MapHealthChecks("/health");
             });
         }
     }
