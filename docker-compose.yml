@@ -35,13 +35,13 @@ services:
       Api__LastFMUrl: http://ws.audioscrobbler.com/2.0/
       Database__MigrateOnStartup: "true"
     ports:
-      - "${API_PORT:-5080}:80"
+      - "${API_PORT:-5080}:8080"
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
       # aspnet:5.0 has no curl/wget (and its Debian 10 apt sources are archived), so probe with bash's /dev/tcp.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/80 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
       interval: 10s
       timeout: 5s
       retries: 6
