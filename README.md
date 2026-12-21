@@ -72,6 +72,57 @@ Before running the API, create an `appsettings.Local.json` or use the included e
 
 ---
 
+## 🐳 Run with Docker
+
+Runs the API and a SQL Server with one command. No .NET SDK or SQL Server install is needed.
+
+### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), or [Colima](https://github.com/abiosoft/colima) with the Docker CLI and Compose v2.
+- On Apple Silicon, turn on Rosetta (SQL Server images are amd64 only):
+  - Docker Desktop: *Settings → General → Use Rosetta for x86_64/amd64 emulation on Apple Silicon*.
+  - Colima: `colima start --vm-type vz --vz-rosetta --memory 4`
+- About 2 GB of memory for SQL Server.
+
+### 1. Set up the environment
+```bash
+cp .env.example .env
+```
+The example values are **local development only** and work unedited. For anything shared, replace `MSSQL_SA_PASSWORD` and `JWT_KEY` (for example with `openssl rand -base64 32`; the SA password must meet SQL Server's complexity policy).
+
+### 2. Start
+```bash
+docker compose up -d --build
+```
+This starts SQL Server, waits until it is healthy, then starts the API, which applies the EF Core migrations on startup (`Database__MigrateOnStartup=true`).
+
+| What | URL |
+|---|---|
+| Swagger UI | `http://localhost:5080/` |
+| Login (creates the user on first call) | `POST http://localhost:5080/auth` with body `{ "userName": "...", "password": "..." }` |
+| Health | `http://localhost:5080/health` |
+
+Status and logs:
+```bash
+docker compose ps
+docker compose logs -f api
+```
+
+### 3. Stop and reset
+```bash
+docker compose down        # stop; data is kept in the mssql-data volume
+docker compose down -v     # reset: also delete the database volume
+docker compose up -d       # start again (schema is re-applied on a fresh volume)
+```
+
+### Notes
+- SQL Server listens on `127.0.0.1:${MSSQL_PORT}` (default `1433`) only, for local tools.
+- Change `API_PORT` / `MSSQL_PORT` in `.env` if those ports are taken. Port 5000 is avoided because the macOS AirPlay Receiver listens on it.
+- Changing `MSSQL_SA_PASSWORD` after the first start needs `docker compose down -v`, because SQL Server keeps the password in the volume.
+- Audio recognition needs real AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`) and a publicly reachable `API_URL`, so it is out of scope for local runs.
+- The .NET 5 (end-of-life) and SQL Server images are used as-is for this PoC.
+
+---
+
 ## 🚀 Getting Started
 
 ### 1. Clone the repository
@@ -99,13 +150,13 @@ The API will run at:
 https://localhost:5001
 ```
 
-> Use Swagger UI at `https://localhost:5001/swagger` to explore the endpoints.
+> Use Swagger UI at `https://localhost:5001/` to explore the endpoints.
 
 ---
 
 ## 🔒 Authentication
 
-The API uses JWT tokens. After logging in via `/auth/login`, use the returned token in the `Authorization` header of your requests:
+The API uses JWT tokens. After logging in via `POST /auth`, use the returned token in the `Authorization` header of your requests:
 
 ```
 Authorization: Bearer <your-token>
@@ -143,7 +194,9 @@ Make sure CORS is enabled to allow mobile app requests.
 
 ## 🧭 API Documentation
 
-Swagger UI is available at:
+Swagger UI is available at the root:
 ```
-https://localhost:5001/swagger
+https://localhost:5001/
 ```
+
+The OpenAPI document is at `/swagger/v1/swagger.json`.
