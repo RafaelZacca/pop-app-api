@@ -33,14 +33,22 @@ namespace API
                 });
 
         // Applies EF migrations when Database:MigrateOnStartup is true.
-        // Returns false if the requested migrations failed, so the app must not start.
+        // Returns false if the flag is invalid or the requested migrations failed, so the app must not start.
         private static bool CreateDbIfNotExists(IHost host)
         {
             using (var scope = host.Services.CreateScope())
             {
                 var services = scope.ServiceProvider;
                 var logger = services.GetRequiredService<ILogger<Program>>();
-                var migrateOnStartup = services.GetRequiredService<IConfiguration>().GetValue<bool>("Database:MigrateOnStartup");
+                // Parse the flag ourselves (case-insensitive true/false; unset means false) so a bad value
+                // is reported clearly instead of throwing out of Main.
+                var migrateOnStartupValue = services.GetRequiredService<IConfiguration>()["Database:MigrateOnStartup"];
+                var migrateOnStartup = false;
+                if (!string.IsNullOrWhiteSpace(migrateOnStartupValue) && !bool.TryParse(migrateOnStartupValue, out migrateOnStartup))
+                {
+                    logger.LogError("Invalid value '{Value}' for Database:MigrateOnStartup (Database__MigrateOnStartup). Expected 'true' or 'false'.", migrateOnStartupValue);
+                    return false;
+                }
                 try
                 {
                     var context = services.GetRequiredService<PopAppContext>();
