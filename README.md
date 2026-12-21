@@ -117,8 +117,9 @@ docker compose up -d       # start again (schema is re-applied on a fresh volume
 ### Notes
 - SQL Server listens on `127.0.0.1:${MSSQL_PORT}` (default `1433`) only, for local tools.
 - Change `API_PORT` / `MSSQL_PORT` in `.env` if those ports are taken. Port 5000 is avoided because the macOS AirPlay Receiver listens on it.
+- The API is published on all interfaces (so a phone on the same network can reach it) and runs with `ASPNETCORE_ENVIRONMENT=Production`, so errors return no developer exception page. It runs as a non-root user and listens on port 8080 inside the container.
 - Changing `MSSQL_SA_PASSWORD` after the first start needs `docker compose down -v`, because SQL Server keeps the password in the volume.
-- Audio recognition needs real AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`) and a publicly reachable `API_URL`, so it is out of scope for local runs.
+- Audio recognition needs real AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`) and a publicly reachable `API_URL` (defaults to `http://localhost:${API_PORT}/`), so it is out of scope for local runs.
 - The .NET 5 (end-of-life) and SQL Server images are used as-is for this PoC.
 
 ---
