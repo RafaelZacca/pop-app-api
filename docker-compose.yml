@@ -25,12 +25,14 @@ services:
     # and the kernel drops default-action signals sent to PID 1 (e.g. SIGABRT from abort()).
     init: true
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      # Production: the API is published on all interfaces, so no developer exception pages.
+      # Swagger UI is not gated by environment and is still served at "/".
+      ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: Server=db,1433;Database=PopApp;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)};
       Security__JwtKey: ${JWT_KEY:?Set JWT_KEY in .env (see .env.example)}
       Security__AudDKey: ${AUDD_KEY:-}
       Security__LastFMKey: ${LASTFM_KEY:-}
-      Api__Url: ${API_URL:-http://localhost:5080/}
+      Api__Url: ${API_URL:-http://localhost:${API_PORT:-5080}/}
       Api__AudDUrl: https://api.audd.io/
       Api__LastFMUrl: http://ws.audioscrobbler.com/2.0/
       Database__MigrateOnStartup: "true"
