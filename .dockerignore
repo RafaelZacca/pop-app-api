@@ -1,0 +1,16 @@
+.git
+.gitignore
+**/bin
+**/obj
+.vs
+.vscode
+.idea
+**/*.user
+**/appsettings.Local.json
+.env
+.env.*
+docs
+README.md
+Dockerfile
+docker-compose.yml
+.dockerignore
