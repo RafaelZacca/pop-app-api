@@ -73,6 +73,11 @@ Before running the API, create an `appsettings.Local.json` or use the included e
 }
 ```
 
+The API checks these settings at startup and stops with exit code 1 and one error entry naming every invalid key:
+- `Security:JwtKey`: at least 32 bytes in UTF-8 (the `YOUR-JWT-KEY` placeholder is too short). Generate one with `openssl rand -base64 32`.
+- `ConnectionStrings:DefaultConnection`: must be set.
+- `Api:AudDUrl` and `Api:LastFMUrl`: absolute http or https URLs.
+
 ---
 
 ## 🐳 Run with Docker
@@ -151,6 +156,8 @@ dotnet ef database update --project Database --startup-project PopAppApi
 ```bash
 dotnet run --project PopAppApi
 ```
+
+Set `Security:JwtKey` (at least 32 bytes, e.g. from `openssl rand -base64 32`) and the connection string first (see Configuration above); otherwise the API exits at startup with an error naming the invalid setting.
 
 The API will run at:
 ```
