@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.OpenApi;
+using Microsoft.OpenApi.Extensions;
 using Microsoft.OpenApi.Models;
 using Swashbuckle.AspNetCore.Swagger;
 using System.Collections.Generic;
@@ -75,6 +77,25 @@ namespace Core.Tests.API
             var document = GetDocument();
 
             Assert.Equal(new[] { "AuthRequestModel", "RecognitionRequestModel" }, document.Components.Schemas.Keys.OrderBy(name => name));
+        }
+
+        [Fact]
+        public void Document_DoesNotCloseAnySchemaToExtraProperties()
+        {
+            var json = GetDocument().SerializeAsJson(OpenApiSpecVersion.OpenApi3_0);
+
+            Assert.DoesNotContain("additionalProperties", json);
+        }
+
+        [Fact]
+        public void RecognitionRequestModel_HasOnlyRequiredBase64String()
+        {
+            var schema = GetDocument().Components.Schemas["RecognitionRequestModel"];
+
+            var property = Assert.Single(schema.Properties);
+            Assert.Equal("base64", property.Key);
+            Assert.Equal("string", property.Value.Type);
+            Assert.Equal(new[] { "base64" }, schema.Required);
         }
     }
 }
