@@ -1,6 +1,8 @@
 using System;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,11 +11,18 @@ namespace API
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static int Main(string[] args)
         {
             var host = CreateHostBuilder(args).Build();
-            CreateDbIfNotExists(host);
+            if (!CreateDbIfNotExists(host))
+            {
+                // Exit with an error code instead of an unhandled exception (which aborts the process).
+                // Disposing the host flushes the console logger so the error is in the log.
+                host.Dispose();
+                return 1;
+            }
             host.Run();
+            return 0;
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
@@ -23,21 +32,44 @@ namespace API
                     webBuilder.UseStartup<Startup>();
                 });
 
-        private static void CreateDbIfNotExists(IHost host)
+        // Applies EF migrations when Database:MigrateOnStartup is true.
+        // Returns false if the flag is invalid or the requested migrations failed, so the app must not start.
+        private static bool CreateDbIfNotExists(IHost host)
         {
             using (var scope = host.Services.CreateScope())
             {
                 var services = scope.ServiceProvider;
+                var logger = services.GetRequiredService<ILogger<Program>>();
+                // Parse the flag ourselves (case-insensitive true/false; unset means false) so a bad value
+                // is reported clearly instead of throwing out of Main.
+                var migrateOnStartupValue = services.GetRequiredService<IConfiguration>()["Database:MigrateOnStartup"];
+                var migrateOnStartup = false;
+                if (!string.IsNullOrWhiteSpace(migrateOnStartupValue) && !bool.TryParse(migrateOnStartupValue, out migrateOnStartup))
+                {
+                    logger.LogError("Invalid value '{Value}' for Database:MigrateOnStartup (Database__MigrateOnStartup). Expected 'true' or 'false'.", migrateOnStartupValue);
+                    return false;
+                }
                 try
                 {
                     var context = services.GetRequiredService<PopAppContext>();
+                    if (migrateOnStartup)
+                    {
+                        logger.LogInformation("Applying database migrations.");
+                        context.Database.Migrate();
+                        logger.LogInformation("Database migrations applied.");
+                    }
                 }
                 catch (Exception ex)
                 {
-                    var logger = services.GetRequiredService<ILogger<Program>>();
                     logger.LogError(ex, "An error occurred creating the DB.");
+                    // When migrations were requested, a failure must stop the app instead of serving without a schema.
+                    if (migrateOnStartup)
+                    {
+                        return false;
+                    }
                 }
             }
+            return true;
         }
     }
 }
