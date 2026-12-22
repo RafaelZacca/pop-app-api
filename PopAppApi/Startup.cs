@@ -51,15 +51,19 @@ namespace API
 
             services.AddControllers();
 
+            // Parsed once here, so a missing or malformed URL stops the API at startup.
+            var audDUrl = GetRequiredHttpUrl("Api:AudDUrl");
+            var lastFMUrl = GetRequiredHttpUrl("Api:LastFMUrl");
+
             services.AddHttpClient<AudDClient>(client =>
             {
-                client.BaseAddress = new Uri(Configuration["Api:AudDUrl"]);
+                client.BaseAddress = audDUrl;
                 client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
             });
 
             services.AddHttpClient<LastFMClient>(client =>
             {
-                client.BaseAddress = new Uri(Configuration["Api:LastFMUrl"]);
+                client.BaseAddress = lastFMUrl;
                 client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
             });
 
@@ -70,6 +74,18 @@ namespace API
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
                 swaggerGen.AddSecurityRequirement(SwashbuckleConfig.SecurityRequirements);
             });
+        }
+
+        private Uri GetRequiredHttpUrl(string key)
+        {
+            var value = Configuration[key];
+
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new InvalidOperationException($"Configuration value '{key}' must be an absolute http or https URL (see appsettings.Example.json).");
+            }
+
+            return url;
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
