@@ -6,7 +6,6 @@ using Core.Supports.Exceptions;
 using Database.Models;
 using Database.Repositories;
 using Database.Supports.Contexts;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System;
@@ -173,43 +172,6 @@ namespace Core.BizLogics
             }
 
             return recommendedSongs;
-        }
-
-        public async Task<byte[]> GetRecognitionBytes(int id, IDbContextTransaction inheritedTransaction = null)
-        {
-            var dbContextTransaction = inheritedTransaction ?? Repository.Context.Database.BeginTransaction();
-
-            try
-            {
-                var recognition = await base.Get(id, dbContextTransaction);
-
-                if (recognition == null)
-                {
-                    if (inheritedTransaction == null)
-                    {
-                        dbContextTransaction.Commit();
-                    }
-
-                    return null;
-                }
-
-                byte[] bytes = Convert.FromBase64String(recognition.Base64);
-
-                if (inheritedTransaction == null)
-                {
-                    dbContextTransaction.Commit();
-                }
-
-                return bytes;
-            }
-            catch
-            {
-                if (inheritedTransaction == null)
-                {
-                    dbContextTransaction.Rollback();
-                }
-                throw;
-            }
         }
     }
 }

@@ -75,32 +75,5 @@ namespace API.Controllers
                 return StatusCode((int)HttpStatusCode.InternalServerError, "Something wrong happened in our servers, please try again or contact an administrator");
             }
         }
-
-        [AllowAnonymous]
-        [HttpGet("{id}/mp3")]
-        public async Task<IActionResult> GetMp3 (int id)
-        {
-            try
-            {
-                var bytes = await BizLogic.GetRecognitionBytes(id);
-
-                if (bytes == null)
-                {
-                    return NotFound("The requested recording does not exist.");
-                }
-
-                return File(bytes, "audio/mpeg", $"music.mp3", true);
-            }
-            catch (HttpFailedStatusException ex)
-            {
-                _logger.LogWarning(ex, ex.Message);
-                return StatusCode((int)ex.StatusCode, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, ex.Message);
-                return StatusCode((int)HttpStatusCode.InternalServerError, "Something wrong happened in our servers, please try again or contact an administrator");
-            }
-        }
     }
 }
