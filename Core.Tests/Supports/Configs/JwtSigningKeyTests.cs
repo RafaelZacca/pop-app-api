@@ -25,6 +25,8 @@ namespace Core.Tests.Supports.Configs
             new string('a', 32),
             "\u00e9" + new string('a', 30),
             ExampleKey,
+            // Not trimmed: the trailing spaces count, because they are part of the signed bytes.
+            new string('a', 30) + "  ",
         };
 
         private static StubConfiguration Configuration(string key)
