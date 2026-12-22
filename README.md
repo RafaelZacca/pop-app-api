@@ -30,13 +30,15 @@ This is a PoC, which means this has been developed under the purpose of trying a
 ## 🗂️ Project Structure
 
 ```
-PopApp-API/
-├── API/             # Main entry point (controllers, startup)
-├── Core/            # Business logic, interfaces, services
-├── Database/        # Entity models, EF Core context
-├── Core.Tests/      # xUnit unit tests for Core
-├── appsettings.json # Configuration (connection strings, API keys)
-├── PopApp.sln       # Solution file
+pop-app-api/
+├── PopAppApi/          # API project (API.csproj): controllers, startup, appsettings*.json
+├── Core/               # Business logic, AudD/Last.fm clients and models
+├── Database/           # Entity models, EF Core context, migrations
+├── Core.Tests/         # xUnit unit tests for Core
+├── PopAppApi.sln       # Solution file
+├── Dockerfile          # API image (.NET 5 SDK build, ASP.NET runtime)
+├── docker-compose.yml  # API + SQL Server for local runs
+├── .env.example        # Compose settings template
 └── README.md
 ```
 
@@ -141,12 +143,12 @@ cd PopApp-API
 
 ### 4. Apply migrations and seed the database (if needed)
 ```bash
-dotnet ef database update --project Database --startup-project API
+dotnet ef database update --project Database --startup-project PopAppApi
 ```
 
 ### 5. Run the project
 ```bash
-dotnet run --project API
+dotnet run --project PopAppApi
 ```
 
 The API will run at:
