@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 
@@ -104,7 +105,40 @@ namespace Core.BizLogics
             return $"{apiUrl?.TrimEnd('/')}/recognitions/{id}/mp3";
         }
 
-        private async Task<List<SongModel>> GetRecommendedSongs(int recognitionId, SongAudDModel song)
+        // Last.fm image sizes, smallest first.
+        private static readonly string[] LastFMImageSizes = { "small", "medium", "large", "extralarge", "mega" };
+
+        /// <summary>
+        /// Picks the album image for a recommended track: the "large" one when present, otherwise
+        /// the largest available, or null when the track has no usable image.
+        /// </summary>
+        public static string SelectImageUrl(IList<ImageLastFMModel> images)
+        {
+            var available = images?
+                .Select((image, position) => new { image, position })
+                .Where(x => !string.IsNullOrWhiteSpace(x.image?.Text))
+                .ToList();
+
+            if (available == null || available.Count == 0)
+            {
+                return null;
+            }
+
+            var large = available.FirstOrDefault(x => x.image.Size == "large");
+            if (large != null)
+            {
+                return large.image.Text;
+            }
+
+            return available
+                .OrderBy(x => Array.IndexOf(LastFMImageSizes, x.image.Size))
+                .ThenBy(x => x.position)
+                .Last()
+                .image.Text;
+        }
+
+        // A failed getInfo keeps the track without an image, as the mobile app shows a placeholder for it.
+        internal async Task<List<SongModel>> GetRecommendedSongs(int recognitionId, SongAudDModel song)
         {
             var recommendedSongs = new List<SongModel>();
             SuggestionLastFMModel lastFMResult;
@@ -131,7 +165,7 @@ namespace Core.BizLogics
                 {
                     ArtistName = track.Artist?.Name,
                     Name = track.Name,
-                    Image = new ImageModel() { Url = trackResult?.Track?.Album?.Image != null ? trackResult?.Track?.Album?.Image[2].Text : null, Height = 200, Width = 200 }
+                    Image = new ImageModel() { Url = SelectImageUrl(trackResult?.Track?.Album?.Image), Height = 200, Width = 200 }
                 });
 
             }
