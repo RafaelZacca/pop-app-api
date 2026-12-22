@@ -1,4 +1,5 @@
-﻿using API.Supports.Interfaces;
+﻿using API.Models;
+using API.Supports.Interfaces;
 using Core.BizLogics;
 using Database.Models;
 using Database.Supports.Contexts;
@@ -27,12 +28,17 @@ namespace API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Post([FromBody] UserModel userCredentials)
+        public async Task<IActionResult> Post([FromBody] AuthRequestModel request)
         {
             try
             {
-                if (userCredentials != null)
+                if (request != null)
                 {
+                    var userCredentials = new UserModel
+                    {
+                        UserName = request.UserName,
+                        Password = request.Password
+                    };
                     var user = await BizLogic.GetOrInsertUser(userCredentials);
                     if (user != null && new PasswordHasher<string>().VerifyHashedPassword(userCredentials.UserName, user.Password, userCredentials.Password) == PasswordVerificationResult.Success)
                     {
