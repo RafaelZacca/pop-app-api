@@ -1,4 +1,5 @@
 using System;
+using Core.Supports.Configs;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -14,9 +15,10 @@ namespace API
         public static int Main(string[] args)
         {
             var host = CreateHostBuilder(args).Build();
-            if (!CreateDbIfNotExists(host))
+            if (!HasValidConfiguration(host) || !CreateDbIfNotExists(host))
             {
-                // Exit with an error code instead of an unhandled exception (which aborts the process).
+                // A configuration or database check failed: exit with an error code instead of an unhandled
+                // exception (which aborts the process with a stack trace).
                 // Disposing the host flushes the console logger so the error is in the log.
                 host.Dispose();
                 return 1;
@@ -31,6 +33,22 @@ namespace API
                 {
                     webBuilder.UseStartup<Startup>();
                 });
+
+        // Checks the settings that must be valid before the app starts (the AudD and Last.fm URLs).
+        // Logs every invalid key in one error entry and returns false, so they can all be fixed in one pass.
+        private static bool HasValidConfiguration(IHost host)
+        {
+            var configuration = host.Services.GetRequiredService<IConfiguration>();
+            var errors = UpstreamUrls.Validate(configuration);
+            if (errors.Count == 0)
+            {
+                return true;
+            }
+
+            var logger = host.Services.GetRequiredService<ILogger<Program>>();
+            logger.LogError("Invalid configuration. {Errors}", string.Join(" ", errors));
+            return false;
+        }
 
         // Applies EF migrations when Database:MigrateOnStartup is true.
         // Returns false if the flag is invalid or the requested migrations failed, so the app must not start.
