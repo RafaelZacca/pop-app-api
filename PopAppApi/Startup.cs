@@ -1,3 +1,5 @@
+using System;
+using Core.Supports.Clients;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +19,9 @@ namespace API
 {
     public class Startup
     {
+        // Upper bound for each call to AudD or Last.fm.
+        private const int UpstreamTimeoutSeconds = 10;
+
         public Startup(IConfiguration configuration)
         {
             Configuration = configuration;
@@ -45,6 +50,18 @@ namespace API
             });
 
             services.AddControllers();
+
+            services.AddHttpClient<AudDClient>(client =>
+            {
+                client.BaseAddress = new Uri(Configuration["Api:AudDUrl"]);
+                client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
+            });
+
+            services.AddHttpClient<LastFMClient>(client =>
+            {
+                client.BaseAddress = new Uri(Configuration["Api:LastFMUrl"]);
+                client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
+            });
 
             services.AddHealthChecks();
 
