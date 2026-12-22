@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Database.Models;
+using API.Models;
 using API.Supports.Bases;
 using Core.BizLogics;
 using Database.Supports.Contexts;
@@ -56,11 +57,11 @@ namespace API.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Recognize([FromBody] RecognitionModel request)
+        public async Task<IActionResult> Recognize([FromBody] RecognitionRequestModel request)
         {
             try
             {
-                var result = await BizLogic.InsertAndRecognize(request);
+                var result = await BizLogic.InsertAndRecognize(new RecognitionModel { Base64 = request?.Base64 });
                 return Ok(result);
             }
             catch (RecognitionFailedException ex)
