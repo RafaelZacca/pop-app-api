@@ -34,6 +34,7 @@ PopApp-API/
 ├── API/             # Main entry point (controllers, startup)
 ├── Core/            # Business logic, interfaces, services
 ├── Database/        # Entity models, EF Core context
+├── Core.Tests/      # xUnit unit tests for Core
 ├── appsettings.json # Configuration (connection strings, API keys)
 ├── PopApp.sln       # Solution file
 └── README.md
@@ -157,6 +158,19 @@ https://localhost:5001
 
 ---
 
+## 🧪 Tests
+
+Unit tests (xUnit) cover the AudD and Last.fm error handling and the input checks of `POST /recognitions`:
+```bash
+dotnet test PopAppApi.sln
+```
+Without a local .NET 5 SDK, run them in the SDK image:
+```bash
+docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:5.0 dotnet test PopAppApi.sln
+```
+
+---
+
 ## 🔒 Authentication
 
 The API uses JWT tokens. After logging in via `POST /auth`, use the returned token in the `Authorization` header of your requests:
@@ -184,6 +198,11 @@ Authorization: Bearer <your-token>
 - `Microsoft.EntityFrameworkCore.SqlServer`
 - `Microsoft.EntityFrameworkCore.Design`
 - `Microsoft.EntityFrameworkCore.Tools`
+
+### Test Project
+- `Microsoft.NET.Test.Sdk`
+- `xunit`
+- `xunit.runner.visualstudio`
 
 ---
 
