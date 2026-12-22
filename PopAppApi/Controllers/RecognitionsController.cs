@@ -61,12 +61,12 @@ namespace API.Controllers
         {
             try
             {
-                var result = await BizLogic.InsertAndRecognize(new RecognitionModel { Base64 = request?.Base64 });
+                var result = await BizLogic.Recognize(request?.Base64);
                 return Ok(result);
             }
             catch (RecognitionFailedException ex)
             {
-                // The cause is already logged with the recognition id; only the public message is returned.
+                // The cause is already logged; only the public message is returned.
                 return StatusCode((int)ex.StatusCode, ex.Message);
             }
             catch (Exception ex)

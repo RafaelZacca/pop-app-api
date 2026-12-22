@@ -34,29 +34,25 @@ namespace Core.BizLogics
         }
 
         /// <summary>
-        /// Stores the recording, asks AudD to recognize it and Last.fm for similar tracks.
-        /// The recording is committed before AudD is called, because AudD downloads it through
-        /// GET /recognitions/{id}/mp3 on a separate request. If recognition fails, the failure is
-        /// logged once with its cause and the stored recording is deleted. Every failure surfaces
+        /// Uploads the recording to AudD to recognize it and asks Last.fm for similar tracks.
+        /// The recording travels only in the request to AudD: it is never stored or served by the API.
+        /// If recognition fails, the failure is logged once with its cause. Every failure surfaces
         /// as a <see cref="RecognitionFailedException"/>.
         /// </summary>
-        public async Task<SongModel> InsertAndRecognize(RecognitionModel entity)
+        public async Task<SongModel> Recognize(string base64)
         {
-            if (!IsValidRecording(entity?.Base64))
+            if (!IsValidRecording(base64))
             {
                 _logger.LogWarning("Recognition rejected: the request has no valid base64 recording.");
                 throw new RecognitionFailedException(HttpStatusCode.BadRequest, RecognitionFailedException.InvalidRecordingMessage, "Invalid base64 recording");
             }
 
-            //Save recognition in database (own transaction, committed).
-            //Only the recording is taken from the request: the id is always assigned by the database.
-            var recognition = await Insert(new RecognitionModel { Base64 = entity.Base64 });
+            var audio = Convert.FromBase64String(base64);
 
             try
             {
                 //Send song and try to recognize it
-                var audioUrl = BuildAudioUrl(Configuration["Api:Url"], recognition.Id);
-                var audDSong = await _audDClient.Recognize(audioUrl, Configuration["Security:AudDKey"]);
+                var audDSong = await _audDClient.Recognize(audio, Configuration["Security:AudDKey"]);
 
                 if (audDSong == null)
                 {
@@ -64,7 +60,7 @@ namespace Core.BizLogics
                 }
 
                 //Use song data to get recommendations
-                var recommendedSongs = await GetRecommendedSongs(recognition.Id, audDSong);
+                var recommendedSongs = await GetRecommendedSongs(audDSong);
 
                 //Build response
                 var song = new SongModel()
@@ -78,14 +74,12 @@ namespace Core.BizLogics
             }
             catch (RecognitionFailedException ex)
             {
-                _logger.LogWarning("Recognition {RecognitionId} failed: {Cause}", recognition.Id, ex.Cause);
-                await DeleteRecognition(recognition.Id);
+                _logger.LogWarning("Recognition failed: {Cause}", ex.Cause);
                 throw;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Recognition {RecognitionId} failed unexpectedly", recognition.Id);
-                await DeleteRecognition(recognition.Id);
+                _logger.LogError(ex, "Recognition failed unexpectedly");
                 throw new RecognitionFailedException(HttpStatusCode.InternalServerError, UnexpectedErrorMessage, ex.Message);
             }
         }
@@ -110,12 +104,6 @@ namespace Core.BizLogics
             var padding = trimmed.EndsWith("==") ? 2 : trimmed.EndsWith("=") ? 1 : 0;
 
             return base64.Length / 4 * 3 - padding;
-        }
-
-        // The URL AudD downloads the recording from. Api:Url may or may not end with a slash.
-        public static string BuildAudioUrl(string apiUrl, int id)
-        {
-            return $"{apiUrl?.TrimEnd('/')}/recognitions/{id}/mp3";
         }
 
         // Last.fm image sizes, smallest first.
@@ -151,7 +139,7 @@ namespace Core.BizLogics
         }
 
         // A failed getInfo keeps the track without an image, as the mobile app shows a placeholder for it.
-        internal async Task<List<SongModel>> GetRecommendedSongs(int recognitionId, SongAudDModel song)
+        internal async Task<List<SongModel>> GetRecommendedSongs(SongAudDModel song)
         {
             var recommendedSongs = new List<SongModel>();
             SuggestionLastFMModel lastFMResult;
@@ -162,7 +150,7 @@ namespace Core.BizLogics
             }
             catch (Exception ex)
             {
-                _logger.LogWarning("Recognition {RecognitionId}: Last.fm recommendations are unavailable ({Cause}); returning none.", recognitionId, ex.Message);
+                _logger.LogWarning("Last.fm recommendations are unavailable ({Cause}); returning none.", ex.Message);
                 return recommendedSongs;
             }
 
@@ -185,19 +173,6 @@ namespace Core.BizLogics
             }
 
             return recommendedSongs;
-        }
-
-        // A failed delete is logged but never replaces the original failure.
-        private async Task DeleteRecognition(int id)
-        {
-            try
-            {
-                await Delete(id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Recognition {RecognitionId}: the stored recording could not be deleted", id);
-            }
         }
 
         public async Task<byte[]> GetRecognitionBytes(int id, IDbContextTransaction inheritedTransaction = null)

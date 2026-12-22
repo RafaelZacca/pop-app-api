@@ -2,10 +2,12 @@
 using Core.Supports.Exceptions;
 using Core.Tests.Supports;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
-using System.Web;
 using Xunit;
 
 namespace Core.Tests.Supports.Clients
@@ -13,9 +15,10 @@ namespace Core.Tests.Supports.Clients
     public class AudDClientTests
     {
         private const string BaseUrl = "http://audd.test/audd/";
-        private const string AudioUrl = "http://localhost:5080/recognitions/7/mp3";
         private const string Canary = "CANARY-audd-token-7f3c";
 
+        // An ID3 header plus bytes that are not valid UTF-8, so the upload must be sent as raw bytes.
+        private static readonly byte[] Audio = Convert.FromBase64String("SUQzAwAAAAAAAHFhLXNhbXBsZQ==").Concat(new byte[] { 0x00, 0xFF, 0xFE, 0x80 }).ToArray();
         private const string SuccessBody = "{\"status\":\"success\",\"result\":{\"artist\":\"Queen\",\"title\":\"Bohemian Rhapsody\",\"album\":\"A Night at the Opera\",\"label\":\"EMI\",\"timecode\":\"00:10\",\"song_link\":\"https://lis.tn/x\"}}";
 
         private static AudDClient CreateClient(StubHttpMessageHandler handler, TimeSpan? timeout = null)
@@ -38,7 +41,7 @@ namespace Core.Tests.Supports.Clients
         {
             var client = CreateClient(handler, timeout);
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => client.Recognize(AudioUrl, Canary));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => client.Recognize(Audio, Canary));
 
             Assert.Equal(expectedStatus, ex.StatusCode);
             Assert.Equal(expectedMessage, ex.Message);
@@ -49,20 +52,48 @@ namespace Core.Tests.Supports.Clients
             return ex;
         }
 
-        [Fact]
-        public async Task Recognize_Success_ReturnsSongAndPostsExpectedForm()
+        private static Dictionary<string, StubHttpMessageHandler.FormPart> PartsByName(StubHttpMessageHandler handler)
         {
-            var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
+            return Assert.Single(handler.RequestParts).ToDictionary(part => part.Name);
+        }
 
-            var song = await CreateClient(handler).Recognize(AudioUrl, Canary);
+        [Fact]
+        public async Task Recognize_Success_PostsMultipartUpload()
+        {
+            string contentType = null;
+            var handler = StubHttpMessageHandler.Routing(request =>
+            {
+                contentType = request.Content.Headers.ContentType.MediaType;
+                return StubHttpMessageHandler.Response(HttpStatusCode.OK, SuccessBody);
+            });
+
+            var song = await CreateClient(handler).Recognize(Audio, Canary);
 
             Assert.Equal("Queen", song.Artist);
             Assert.Equal("Bohemian Rhapsody", song.Title);
             Assert.Equal(new Uri(BaseUrl), Assert.Single(handler.RequestUris));
-            var form = HttpUtility.ParseQueryString(handler.RequestBodies[0]);
-            Assert.Equal(AudioUrl, form["url"]);
-            Assert.Equal("spotify", form["return"]);
-            Assert.Equal(Canary, form["api_token"]);
+            Assert.Equal("multipart/form-data", contentType);
+            var parts = PartsByName(handler);
+            Assert.Equal(new[] { "api_token", "file", "return" }, parts.Keys.OrderBy(name => name));
+            Assert.Equal(Audio, parts["file"].Bytes);
+            Assert.Equal("recording", parts["file"].FileName);
+            Assert.Equal("application/octet-stream", parts["file"].MediaType);
+            Assert.Equal("spotify", Encoding.UTF8.GetString(parts["return"].Bytes));
+            Assert.Equal(Canary, Encoding.UTF8.GetString(parts["api_token"].Bytes));
+            Assert.DoesNotContain("/recognitions/", handler.RequestBodies[0]);
+        }
+
+        [Fact]
+        public async Task Recognize_QuotesPartNamesLikeCurl()
+        {
+            var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
+
+            await CreateClient(handler).Recognize(Audio, Canary);
+
+            var body = handler.RequestBodies[0];
+            Assert.Contains("Content-Disposition: form-data; name=\"file\"; filename=\"recording\"", body);
+            Assert.Contains("Content-Disposition: form-data; name=\"return\"", body);
+            Assert.DoesNotContain("filename*", body);
         }
 
         [Theory]
@@ -73,11 +104,11 @@ namespace Core.Tests.Supports.Clients
         {
             var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
 
-            await CreateClient(handler).Recognize(AudioUrl, token);
+            await CreateClient(handler).Recognize(Audio, token);
 
-            var form = HttpUtility.ParseQueryString(handler.RequestBodies[0]);
-            Assert.Null(form["api_token"]);
-            Assert.Equal(AudioUrl, form["url"]);
+            var parts = PartsByName(handler);
+            Assert.Equal(new[] { "file", "return" }, parts.Keys.OrderBy(name => name));
+            Assert.Equal(Audio, parts["file"].Bytes);
         }
 
         [Fact]
@@ -85,7 +116,7 @@ namespace Core.Tests.Supports.Clients
         {
             var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, "{\"status\":\"success\",\"result\":null}");
 
-            Assert.Null(await CreateClient(handler).Recognize(AudioUrl, Canary));
+            Assert.Null(await CreateClient(handler).Recognize(Audio, Canary));
         }
 
         [Theory]

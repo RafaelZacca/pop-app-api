@@ -2,10 +2,10 @@
 using Core.Supports.Exceptions;
 using Newtonsoft.Json;
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading.Tasks;
 
 namespace Core.Supports.Clients
@@ -28,29 +28,34 @@ namespace Core.Supports.Clients
         }
 
         /// <summary>
-        /// Asks AudD to recognize the recording at <paramref name="audioUrl"/>.
+        /// Uploads the <paramref name="audio"/> recording to AudD (multipart/form-data, "file" part)
+        /// and asks it to recognize the song.
         /// Returns the song, or null when AudD finds no match. Any other outcome throws a
         /// <see cref="RecognitionFailedException"/> whose message is safe to return to the client.
         /// Neither the token nor AudD's response body is ever put in an exception.
         /// </summary>
-        public async Task<SongAudDModel> Recognize(string audioUrl, string apiToken)
+        public async Task<SongAudDModel> Recognize(byte[] audio, string apiToken)
         {
-            var formData = new List<KeyValuePair<string, string>>
+            var file = new ByteArrayContent(audio);
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+
+            using var formData = new MultipartFormDataContent
             {
-                new KeyValuePair<string, string>("return", "spotify"),
-                new KeyValuePair<string, string>("url", audioUrl)
+                FormField("return", new StringContent("spotify")),
+                // No extension: the app records .mp3 or .caf depending on the platform, and AudD detects the format.
+                FormField("file", file, "recording")
             };
 
             if (!string.IsNullOrWhiteSpace(apiToken))
             {
-                formData.Add(new KeyValuePair<string, string>("api_token", apiToken));
+                formData.Add(FormField("api_token", new StringContent(apiToken)));
             }
 
             string content;
 
             try
             {
-                using var response = await _httpClient.PostAsync(string.Empty, new FormUrlEncodedContent(formData));
+                using var response = await _httpClient.PostAsync(string.Empty, formData);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -118,6 +123,18 @@ namespace Core.Supports.Clients
             }
 
             return result.Result;
+        }
+
+        // Quoted name and file name, as curl -F writes them. MultipartFormDataContent.Add(content, name, fileName)
+        // would leave them unquoted and add a filename* parameter.
+        private static HttpContent FormField(string name, HttpContent content, string fileName = null)
+        {
+            content.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
+            {
+                Name = $"\"{name}\"",
+                FileName = fileName == null ? null : $"\"{fileName}\""
+            };
+            return content;
         }
 
         private static RecognitionFailedException Unavailable(string cause)
