@@ -57,7 +57,29 @@ namespace Core.Tests.Supports.Clients
             var ex = await Assert.ThrowsAnyAsync<Exception>(() => CreateClient(handler).GetSimilarTracks("Queen", "Bohemian Rhapsody", Canary));
 
             Assert.DoesNotContain(Canary, ex.ToString());
-            Assert.DoesNotContain("not json", ex.Message);
+        }
+
+        [Theory]
+        [InlineData("<html>not json " + Canary + "</html>")]
+        [InlineData("{\"similartracks\":")]
+        public async Task GetSimilarTracks_UnparsableBody_ThrowsGenericUnexpectedBodyError(string body)
+        {
+            var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, body);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateClient(handler).GetSimilarTracks("Queen", "Bohemian Rhapsody", Canary));
+
+            Assert.Equal("Last.fm returned an unexpected response body", ex.Message);
+            Assert.Null(ex.InnerException);
+        }
+
+        [Fact]
+        public async Task GetTrackInfo_UnparsableBody_ThrowsGenericUnexpectedBodyError()
+        {
+            var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, "<html>not json</html>");
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateClient(handler).GetTrackInfo("m1", Canary));
+
+            Assert.Equal("Last.fm returned an unexpected response body", ex.Message);
         }
 
         [Fact]
