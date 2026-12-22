@@ -7,6 +7,7 @@ using API.Supports.Bases;
 using Core.BizLogics;
 using Database.Supports.Contexts;
 using Microsoft.Extensions.Configuration;
+using Core.Supports.Clients;
 using Core.Supports.Exceptions;
 using System.Net;
 using Microsoft.AspNetCore.Authorization;
@@ -19,9 +20,9 @@ namespace API.Controllers
     [Route("[controller]")]
     public class RecognitionsController : BaseController<RecognitionModel, RecognitionsBizLogic>
     {
-        public RecognitionsController(ILogger<RecognitionsController> logger, PopAppContext context, IConfiguration configuration) : base(logger)
+        public RecognitionsController(ILogger<RecognitionsController> logger, PopAppContext context, IConfiguration configuration, AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsBizLogic> bizLogicLogger) : base(logger)
         {
-            BizLogic = new RecognitionsBizLogic(configuration, context);
+            BizLogic = new RecognitionsBizLogic(configuration, context, audDClient, lastFMClient, bizLogicLogger);
         }
 
         [NonAction]
@@ -62,9 +63,9 @@ namespace API.Controllers
                 var result = await BizLogic.InsertAndRecognize(request);
                 return Ok(result);
             }
-            catch (HttpFailedStatusException ex)
+            catch (RecognitionFailedException ex)
             {
-                _logger.LogWarning(ex, ex.Message);
+                // The cause is already logged with the recognition id; only the public message is returned.
                 return StatusCode((int)ex.StatusCode, ex.Message);
             }
             catch (Exception ex)
@@ -81,6 +82,12 @@ namespace API.Controllers
             try
             {
                 var bytes = await BizLogic.GetRecognitionBytes(id);
+
+                if (bytes == null)
+                {
+                    return NotFound("The requested recording does not exist.");
+                }
+
                 return File(bytes, "audio/mpeg", $"music.mp3", true);
             }
             catch (HttpFailedStatusException ex)

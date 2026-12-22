@@ -6,5 +6,8 @@ namespace Core.LastFMModels
     {
         [JsonProperty("#text")]
         public string Text {get;set;}
+
+        [JsonProperty("size")]
+        public string Size { get; set; }
     }
 }

@@ -1,3 +1,5 @@
+using System;
+using Core.Supports.Clients;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -17,6 +19,9 @@ namespace API
 {
     public class Startup
     {
+        // Upper bound for each call to AudD or Last.fm.
+        private const int UpstreamTimeoutSeconds = 10;
+
         public Startup(IConfiguration configuration)
         {
             Configuration = configuration;
@@ -46,6 +51,22 @@ namespace API
 
             services.AddControllers();
 
+            // Parsed once here, so a missing or malformed URL stops the API at startup.
+            var audDUrl = GetRequiredHttpUrl("Api:AudDUrl");
+            var lastFMUrl = GetRequiredHttpUrl("Api:LastFMUrl");
+
+            services.AddHttpClient<AudDClient>(client =>
+            {
+                client.BaseAddress = audDUrl;
+                client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
+            });
+
+            services.AddHttpClient<LastFMClient>(client =>
+            {
+                client.BaseAddress = lastFMUrl;
+                client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
+            });
+
             services.AddHealthChecks();
 
             services.AddSwaggerGen(swaggerGen =>
@@ -53,6 +74,18 @@ namespace API
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
                 swaggerGen.AddSecurityRequirement(SwashbuckleConfig.SecurityRequirements);
             });
+        }
+
+        private Uri GetRequiredHttpUrl(string key)
+        {
+            var value = Configuration[key];
+
+            if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
+            {
+                throw new InvalidOperationException($"Configuration value '{key}' must be an absolute http or https URL (see appsettings.Example.json).");
+            }
+
+            return url;
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

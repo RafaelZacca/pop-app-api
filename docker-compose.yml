@@ -33,8 +33,8 @@ services:
       Security__AudDKey: ${AUDD_KEY:-}
       Security__LastFMKey: ${LASTFM_KEY:-}
       Api__Url: ${API_URL:-http://localhost:${API_PORT:-5080}/}
-      Api__AudDUrl: https://api.audd.io/
-      Api__LastFMUrl: http://ws.audioscrobbler.com/2.0/
+      Api__AudDUrl: ${AUDD_URL:-https://api.audd.io/}
+      Api__LastFMUrl: ${LASTFM_URL:-http://ws.audioscrobbler.com/2.0/}
       Database__MigrateOnStartup: "true"
     ports:
       - "${API_PORT:-5080}:8080"

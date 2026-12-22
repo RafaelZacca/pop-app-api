@@ -30,12 +30,15 @@ This is a PoC, which means this has been developed under the purpose of trying a
 ## 🗂️ Project Structure
 
 ```
-PopApp-API/
-├── API/             # Main entry point (controllers, startup)
-├── Core/            # Business logic, interfaces, services
-├── Database/        # Entity models, EF Core context
-├── appsettings.json # Configuration (connection strings, API keys)
-├── PopApp.sln       # Solution file
+pop-app-api/
+├── PopAppApi/          # API project (API.csproj): controllers, startup, appsettings*.json
+├── Core/               # Business logic, AudD/Last.fm clients and models
+├── Database/           # Entity models, EF Core context, migrations
+├── Core.Tests/         # xUnit unit tests for Core
+├── PopAppApi.sln       # Solution file
+├── Dockerfile          # API image (.NET 5 SDK build, ASP.NET runtime)
+├── docker-compose.yml  # API + SQL Server for local runs
+├── .env.example        # Compose settings template
 └── README.md
 ```
 
@@ -119,7 +122,9 @@ docker compose up -d       # start again (schema is re-applied on a fresh volume
 - Change `API_PORT` / `MSSQL_PORT` in `.env` if those ports are taken. Port 5000 is avoided because the macOS AirPlay Receiver listens on it.
 - The API is published on all interfaces (so a phone on the same network can reach it) and runs with `ASPNETCORE_ENVIRONMENT=Production`, so errors return no developer exception page. It runs as a non-root user and listens on port 8080 inside the container.
 - Changing `MSSQL_SA_PASSWORD` after the first start needs `docker compose down -v`, because SQL Server keeps the password in the volume.
-- Audio recognition needs real AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`) and a publicly reachable `API_URL` (defaults to `http://localhost:${API_PORT}/`), so it is out of scope for local runs.
+- Real audio recognition needs AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`) and a publicly reachable `API_URL` (defaults to `http://localhost:${API_PORT}/`), because AudD downloads the recording from `<API_URL>/recognitions/<id>/mp3`.
+- To test recognition locally without keys, set `AUDD_URL` and `LASTFM_URL` in `.env` to a stub HTTP server on the host, e.g. `http://host.docker.internal:<port>/audd/` and `http://host.docker.internal:<port>/lastfm/`. The stub can fetch the callback URL it receives (`http://localhost:${API_PORT}/recognitions/<id>/mp3`). Leave both blank to use the real services.
+- `POST /recognitions` responses: `200` with the song and recommendations (an empty `recommendedSongs` if Last.fm fails), `400` invalid or missing `base64`, `404` no song recognized, `422` audio AudD can't process, `502` recognition service error or unreachable, `504` recognition service timeout. Errors are plain text, and a failed recognition doesn't keep the stored recording.
 - The .NET 5 (end-of-life) and SQL Server images are used as-is for this PoC.
 
 ---
@@ -138,12 +143,12 @@ cd PopApp-API
 
 ### 4. Apply migrations and seed the database (if needed)
 ```bash
-dotnet ef database update --project Database --startup-project API
+dotnet ef database update --project Database --startup-project PopAppApi
 ```
 
 ### 5. Run the project
 ```bash
-dotnet run --project API
+dotnet run --project PopAppApi
 ```
 
 The API will run at:
@@ -152,6 +157,19 @@ https://localhost:5001
 ```
 
 > Use Swagger UI at `https://localhost:5001/` to explore the endpoints.
+
+---
+
+## 🧪 Tests
+
+Unit tests (xUnit) cover the AudD and Last.fm error handling and the input checks of `POST /recognitions`:
+```bash
+dotnet test PopAppApi.sln
+```
+Without a local .NET 5 SDK, run them in the SDK image:
+```bash
+docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:5.0 dotnet test PopAppApi.sln
+```
 
 ---
 
@@ -182,6 +200,11 @@ Authorization: Bearer <your-token>
 - `Microsoft.EntityFrameworkCore.SqlServer`
 - `Microsoft.EntityFrameworkCore.Design`
 - `Microsoft.EntityFrameworkCore.Tools`
+
+### Test Project
+- `Microsoft.NET.Test.Sdk`
+- `xunit`
+- `xunit.runner.visualstudio`
 
 ---
 
