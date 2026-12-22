@@ -134,6 +134,13 @@ namespace Core.Supports.Clients
                 Name = $"\"{name}\"",
                 FileName = fileName == null ? null : $"\"{fileName}\""
             };
+
+            if (fileName == null)
+            {
+                // Plain form fields go without a content type, as curl sends them.
+                content.Headers.ContentType = null;
+            }
+
             return content;
         }
 

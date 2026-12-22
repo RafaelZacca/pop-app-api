@@ -96,6 +96,20 @@ namespace Core.Tests.Supports.Clients
             Assert.DoesNotContain("filename*", body);
         }
 
+        [Fact]
+        public async Task Recognize_SendsFormFieldsWithoutContentTypeLikeCurl()
+        {
+            var handler = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
+
+            await CreateClient(handler).Recognize(Audio, Canary);
+
+            var parts = PartsByName(handler);
+            Assert.Null(parts["return"].MediaType);
+            Assert.Null(parts["api_token"].MediaType);
+            Assert.Equal("application/octet-stream", parts["file"].MediaType);
+            Assert.DoesNotContain("text/plain", handler.RequestBodies[0]);
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]
