@@ -161,6 +161,18 @@ namespace Core.Tests.BizLogics
                 e => { Assert.Equal(LogLevel.Error, e.Level); Assert.Contains("could not be deleted", e.Message); });
         }
 
+        [Fact]
+        public async Task ClientSuppliedId_IsIgnored()
+        {
+            var bizLogic = Create(StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody));
+
+            await bizLogic.InsertAndRecognize(new RecognitionModel { Id = 5, Base64 = Recording });
+
+            var inserted = Assert.Single(bizLogic.Inserted);
+            Assert.Equal(0, inserted.Id);
+            Assert.Equal(Recording, inserted.Base64);
+        }
+
         [Theory]
         [InlineData(null)]
         [InlineData("")]

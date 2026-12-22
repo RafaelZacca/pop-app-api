@@ -48,8 +48,9 @@ namespace Core.BizLogics
                 throw new RecognitionFailedException(HttpStatusCode.BadRequest, RecognitionFailedException.InvalidRecordingMessage, "Invalid base64 recording");
             }
 
-            //Save recognition in database (own transaction, committed)
-            var recognition = await Insert(entity);
+            //Save recognition in database (own transaction, committed).
+            //Only the recording is taken from the request: the id is always assigned by the database.
+            var recognition = await Insert(new RecognitionModel { Base64 = entity.Base64 });
 
             try
             {
