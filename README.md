@@ -124,7 +124,7 @@ docker compose up -d       # start again (schema is re-applied on a fresh volume
 - Changing `MSSQL_SA_PASSWORD` after the first start needs `docker compose down -v`, because SQL Server keeps the password in the volume.
 - Real audio recognition needs AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`) and a publicly reachable `API_URL` (defaults to `http://localhost:${API_PORT}/`), because AudD downloads the recording from `<API_URL>/recognitions/<id>/mp3`.
 - To test recognition locally without keys, set `AUDD_URL` and `LASTFM_URL` in `.env` to a stub HTTP server on the host, e.g. `http://host.docker.internal:<port>/audd/` and `http://host.docker.internal:<port>/lastfm/`. The stub can fetch the callback URL it receives (`http://localhost:${API_PORT}/recognitions/<id>/mp3`). Leave both blank to use the real services.
-- An invalid `AUDD_URL` or `LASTFM_URL` (anything other than an absolute http or https URL) stops the API at startup with exit code 1 and one error entry naming the invalid key(s), shown in `docker compose logs api`.
+- An invalid `AUDD_URL` or `LASTFM_URL` (anything other than an absolute http or https URL) stops the API at startup with exit code 1 and one error entry naming the invalid key(s), shown in `docker compose logs api`. With the `restart: unless-stopped` policy, Compose keeps restarting the container (`docker ps` shows `Restarting (1)`, with one `fail:` entry per start) until `.env` is fixed.
 - `POST /recognitions` responses: `200` with the song and recommendations (an empty `recommendedSongs` if Last.fm fails), `400` invalid or missing `base64`, `404` no song recognized, `422` audio AudD can't process, `502` recognition service error or unreachable, `504` recognition service timeout. Errors are plain text, and a failed recognition doesn't keep the stored recording.
 - The .NET 5 (end-of-life) and SQL Server images are used as-is for this PoC.
 
@@ -163,7 +163,7 @@ https://localhost:5001
 
 ## 🧪 Tests
 
-Unit tests (xUnit) cover the AudD and Last.fm error handling and the input checks of `POST /recognitions` and the startup check of the upstream URLs:
+Unit tests (xUnit) cover the AudD and Last.fm error handling, the input checks of `POST /recognitions`, and the startup check of the upstream URLs:
 ```bash
 dotnet test PopAppApi.sln
 ```
