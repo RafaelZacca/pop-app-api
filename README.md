@@ -13,7 +13,6 @@ This is a PoC, which means this has been developed under the purpose of trying a
 - Modular architecture: API / Core / Database
 - Auto-generated Swagger documentation via Swashbuckle
 - Entity Framework Core (Code First)
-- CORS-enabled for frontend integration
 
 ---
 
@@ -34,7 +33,7 @@ pop-app-api/
 ├── PopAppApi/          # API project (API.csproj): controllers, startup, appsettings*.json
 ├── Core/               # Business logic, AudD/Last.fm clients and models
 ├── Database/           # Entity models, EF Core context, migrations
-├── Core.Tests/         # xUnit unit tests for Core
+├── Core.Tests/         # xUnit unit tests for Core and the API's request models and Swagger document
 ├── PopAppApi.sln       # Solution file
 ├── Dockerfile          # API image (.NET 5 SDK build, ASP.NET runtime)
 ├── docker-compose.yml  # API + SQL Server for local runs
@@ -168,18 +167,23 @@ dotnet run --project PopAppApi
 
 The API checks four settings at startup: `Security:JwtKey` (at least 32 bytes), `ConnectionStrings:DefaultConnection`, `Api:AudDUrl` and `Api:LastFMUrl` (absolute http or https URLs). If any of them is missing or invalid, it exits with code 1 and an error naming every invalid setting, so export all four from step 4 first.
 
-The API will run at:
-```
-https://localhost:5001
+`dotnet run` uses the `API` launch profile (`PopAppApi/Properties/launchSettings.json`): the `Development` environment, `https://localhost:5001` and `http://localhost:5000` (which redirects to https). HTTPS needs the .NET development certificate; without it, startup fails with "Unable to configure HTTPS endpoint". Create and trust it once:
+```bash
+dotnet dev-certs https --trust
 ```
 
-> Use Swagger UI at `https://localhost:5001/` to explore the endpoints.
+If port 5000 is taken (the macOS AirPlay Receiver listens on it), or to use plain http without the certificate, pick the URL yourself:
+```bash
+dotnet run --project PopAppApi -- --urls http://localhost:5090
+```
+
+Swagger UI is at the root of whichever URL the API listens on, e.g. `https://localhost:5001/`.
 
 ---
 
 ## 🧪 Tests
 
-Unit tests (xUnit) cover the AudD and Last.fm error handling, the input checks of `POST /recognitions`, and the startup checks of the JWT key, the connection string and the upstream URLs:
+Unit tests (xUnit) cover the AudD and Last.fm error handling, the input checks of `POST /recognitions`, the startup checks of the JWT key, the connection string and the upstream URLs, the `POST /auth` request model, and the generated Swagger document (request schemas):
 ```bash
 dotnet test PopAppApi.sln
 ```
@@ -192,7 +196,7 @@ docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:5.0 dotnet t
 
 ## 🔒 Authentication
 
-The API uses JWT tokens. After logging in via `POST /auth`, use the returned token in the `Authorization` header of your requests:
+The API uses JWT tokens. `POST /auth` takes `{ "userName": "...", "password": "..." }`, both required, and returns `200` with `{ "token": "..." }` (the user is created on the first call). It returns `400` ProblemDetails, with `errors` naming the field when one is missing or blank, and without `errors` for a wrong password. Use the returned token in the `Authorization` header of your requests:
 
 ```
 Authorization: Bearer <your-token>
@@ -229,15 +233,12 @@ Authorization: Bearer <your-token>
 
 This backend is consumed by the [PopApp Mobile](https://github.com/RafaelZacca/PopApp-Mobile) frontend via REST API.
 
-Make sure CORS is enabled to allow mobile app requests.
+The API doesn't configure CORS. The React Native app isn't subject to it; a browser front end served from another origin would need a CORS policy added.
 
 ---
 
 ## 🧭 API Documentation
 
-Swagger UI is available at the root:
-```
-https://localhost:5001/
-```
+Swagger UI is available at the root: `http://localhost:5080/` with Docker (or your `API_PORT`), `https://localhost:5001/` with `dotnet run`.
 
 The OpenAPI document is at `/swagger/v1/swagger.json`.
