@@ -49,7 +49,7 @@ namespace Core.BizLogics
             }
 
             //Save recognition in database (own transaction, committed)
-            var recognition = await base.Insert(entity);
+            var recognition = await Insert(entity);
 
             try
             {
@@ -179,7 +179,7 @@ namespace Core.BizLogics
         {
             try
             {
-                await base.Delete(id);
+                await Delete(id);
             }
             catch (Exception ex)
             {
