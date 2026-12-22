@@ -46,7 +46,7 @@ pop-app-api/
 
 ## ⚙️ Configuration
 
-Before running the API, create an `appsettings.Local.json` or use the included example:
+The API reads its settings from `appsettings.json`, `appsettings.<Environment>.json`, environment variables (`Section__Key`, e.g. `Security__JwtKey`) and command-line arguments, nothing else, so a file such as `appsettings.Local.json` is not loaded. `PopAppApi/appsettings.Example.json` (below) lists every key. With Docker the values come from `.env`; for a bare run, set them as environment variables (see Getting Started, step 4).
 
 ```json
 {
@@ -147,7 +147,16 @@ cd PopApp-API
 
 ### 3. Set `API` as startup project
 
-### 4. Apply migrations and seed the database (if needed)
+### 4. Set the settings and apply migrations (if needed)
+Export the settings first, in the shell you use for this step and the next one: `dotnet ef` needs the connection string, and the API checks all four at startup.
+```bash
+export Security__JwtKey="$(openssl rand -base64 32)"   # at least 32 bytes in UTF-8
+export ConnectionStrings__DefaultConnection="Server=localhost,1433;Database=PopApp;User Id=sa;Password=<password>;"
+export Api__AudDUrl="https://api.audd.io/"
+export Api__LastFMUrl="http://ws.audioscrobbler.com/2.0/"
+```
+Real audio recognition also needs `Security__AudDKey`, `Security__LastFMKey` and a reachable `Api__Url` (see the Docker notes above).
+
 ```bash
 dotnet ef database update --project Database --startup-project PopAppApi
 ```
@@ -157,7 +166,7 @@ dotnet ef database update --project Database --startup-project PopAppApi
 dotnet run --project PopAppApi
 ```
 
-Set `Security:JwtKey` (at least 32 bytes, e.g. from `openssl rand -base64 32`) and the connection string first (see Configuration above); otherwise the API exits at startup with an error naming the invalid setting.
+The API checks four settings at startup: `Security:JwtKey` (at least 32 bytes), `ConnectionStrings:DefaultConnection`, `Api:AudDUrl` and `Api:LastFMUrl` (absolute http or https URLs). If any of them is missing or invalid, it exits with code 1 and an error naming every invalid setting, so export all four from step 4 first.
 
 The API will run at:
 ```
