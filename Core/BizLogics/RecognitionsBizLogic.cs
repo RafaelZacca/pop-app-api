@@ -41,13 +41,19 @@ namespace Core.BizLogics
         /// </summary>
         public async Task<SongModel> InsertAndRecognize(RecognitionModel entity)
         {
+            if (!IsValidRecording(entity?.Base64))
+            {
+                _logger.LogWarning("Recognition rejected: the request has no valid base64 recording.");
+                throw new RecognitionFailedException(HttpStatusCode.BadRequest, RecognitionFailedException.InvalidRecordingMessage, "Invalid base64 recording");
+            }
+
             //Save recognition in database (own transaction, committed)
             var recognition = await base.Insert(entity);
 
             try
             {
                 //Send song and try to recognize it
-                var audioUrl = Configuration["Api:Url"] + "/recognitions/" + recognition.Id + "/mp3";
+                var audioUrl = BuildAudioUrl(Configuration["Api:Url"], recognition.Id);
                 var audDSong = await _audDClient.Recognize(audioUrl, Configuration["Security:AudDKey"]);
 
                 if (audDSong == null)
@@ -80,6 +86,22 @@ namespace Core.BizLogics
                 await DeleteRecognition(recognition.Id);
                 throw new RecognitionFailedException(HttpStatusCode.InternalServerError, UnexpectedErrorMessage, ex.Message);
             }
+        }
+
+        public static bool IsValidRecording(string base64)
+        {
+            if (string.IsNullOrWhiteSpace(base64))
+            {
+                return false;
+            }
+
+            return Convert.TryFromBase64String(base64, new byte[base64.Length], out _);
+        }
+
+        // The URL AudD downloads the recording from. Api:Url may or may not end with a slash.
+        public static string BuildAudioUrl(string apiUrl, int id)
+        {
+            return $"{apiUrl?.TrimEnd('/')}/recognitions/{id}/mp3";
         }
 
         private async Task<List<SongModel>> GetRecommendedSongs(int recognitionId, SongAudDModel song)
