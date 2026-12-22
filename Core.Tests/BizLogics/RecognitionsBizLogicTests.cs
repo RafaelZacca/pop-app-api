@@ -133,6 +133,37 @@ namespace Core.Tests.BizLogics
         }
 
         [Fact]
+        public async Task GetRecommendedSongs_NullTrackEntry_SkipsItAndKeepsValidTracks()
+        {
+            var body = "{\"similartracks\":{\"track\":[null,{\"mbid\":\"three\",\"name\":\"Three Images\",\"artist\":{\"name\":\"Queen\"}},null]}}";
+            var handler = StubHttpMessageHandler.Routing(request =>
+                HttpUtility.ParseQueryString(request.RequestUri.Query)["method"] == "track.getsimilar"
+                    ? StubHttpMessageHandler.Response(HttpStatusCode.OK, body)
+                    : RouteLastFM(request));
+            var bizLogic = CreateBizLogic(handler);
+
+            var songs = await bizLogic.GetRecommendedSongs(1, new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+
+            var song = Assert.Single(songs);
+            Assert.Equal("Three Images", song.Name);
+            Assert.Equal("l.png", song.Image.Url);
+        }
+
+        [Theory]
+        [InlineData("{\"similartracks\":null}")]
+        [InlineData("{\"similartracks\":{\"track\":null}}")]
+        [InlineData("{\"similartracks\":{\"track\":[null]}}")]
+        [InlineData("{\"similartracks\":{\"track\":[]}}")]
+        public async Task GetRecommendedSongs_NoUsableTracks_ReturnsEmptyList(string body)
+        {
+            var bizLogic = CreateBizLogic(StubHttpMessageHandler.Returning(HttpStatusCode.OK, body));
+
+            var songs = await bizLogic.GetRecommendedSongs(1, new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+
+            Assert.Empty(songs);
+        }
+
+        [Fact]
         public async Task GetRecommendedSongs_SimilarTracksFail_ReturnsEmptyList()
         {
             var handler = StubHttpMessageHandler.Returning(HttpStatusCode.InternalServerError, "<html>down</html>", "text/html");

@@ -153,7 +153,8 @@ namespace Core.BizLogics
                 return recommendedSongs;
             }
 
-            foreach (var track in lastFMResult.Similartracks.Track)
+            // Last.fm can return null entries in the list; they carry nothing to recommend.
+            foreach (var track in lastFMResult.Similartracks.Track.Where(t => t != null))
             {
                 TrackSearchLastFMModel trackResult = null;
                 try
