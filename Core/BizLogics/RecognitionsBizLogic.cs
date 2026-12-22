@@ -119,6 +119,17 @@ namespace Core.BizLogics
             try
             {
                 var recognition = await base.Get(id, dbContextTransaction);
+
+                if (recognition == null)
+                {
+                    if (inheritedTransaction == null)
+                    {
+                        dbContextTransaction.Commit();
+                    }
+
+                    return null;
+                }
+
                 byte[] bytes = Convert.FromBase64String(recognition.Base64);
 
                 if (inheritedTransaction == null)

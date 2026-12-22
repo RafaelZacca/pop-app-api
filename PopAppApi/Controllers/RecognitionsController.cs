@@ -81,6 +81,12 @@ namespace API.Controllers
             try
             {
                 var bytes = await BizLogic.GetRecognitionBytes(id);
+
+                if (bytes == null)
+                {
+                    return NotFound("The requested recording does not exist.");
+                }
+
                 return File(bytes, "audio/mpeg", $"music.mp3", true);
             }
             catch (HttpFailedStatusException ex)
