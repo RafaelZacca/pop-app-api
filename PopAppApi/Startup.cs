@@ -14,6 +14,7 @@ using API.Supports.Interfaces;
 using API.Supports.Managers;
 using Microsoft.OpenApi.Models;
 using API.Supports.Constants;
+using API.Supports.Filters;
 
 namespace API
 {
@@ -72,6 +73,7 @@ namespace API
             {
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
                 swaggerGen.AddSecurityRequirement(SwashbuckleConfig.SecurityRequirements);
+                swaggerGen.SchemaFilter<AllowAdditionalPropertiesSchemaFilter>();
             });
         }
 
