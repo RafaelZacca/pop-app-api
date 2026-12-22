@@ -77,6 +77,16 @@ namespace Core.Tests.Supports.Configs
         }
 
         [Fact]
+        public void Validate_InvalidAudDUrl_ReturnsTheDocumentedMessage()
+        {
+            var errors = UpstreamUrls.Validate(Configuration("not-a-url", ValidLastFMUrl));
+
+            Assert.Equal(
+                "Configuration value 'Api:AudDUrl' (Api__AudDUrl) must be an absolute http or https URL (see appsettings.Example.json).",
+                Assert.Single(errors));
+        }
+
+        [Fact]
         public void Validate_InvalidValue_IsNotEchoed()
         {
             var errors = UpstreamUrls.Validate(Configuration("ftp://user:secret@host/", ValidLastFMUrl));

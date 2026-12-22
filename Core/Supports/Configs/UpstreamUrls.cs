@@ -48,6 +48,6 @@ namespace Core.Supports.Configs
 
         // The value itself is not included because a URL can carry credentials.
         private static string GetErrorMessage(string key) =>
-            $"Configuration value '{key}' ({key.Replace(":", "__")}) must be an absolute http or https URL (see appsettings.Example.json).";
+            $"Configuration value '{key}' ({ConfigurationKeys.ToEnvironmentVariableName(key)}) must be an absolute http or https URL (see appsettings.Example.json).";
     }
 }
