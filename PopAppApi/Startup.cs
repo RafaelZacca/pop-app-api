@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using API.Supports.Interfaces;
 using API.Supports.Managers;
 using Microsoft.OpenApi.Models;
@@ -36,7 +35,7 @@ namespace API
             services.AddDbContext<PopAppContext>(options =>
                 options.UseSqlServer(Configuration.GetConnectionString("DefaultConnection")));
 
-            services.AddSingleton<IJwtAuthenticationManager>(new JwtAuthenticationManager(Configuration["Security:JwtKey"]));
+            services.AddSingleton<IJwtAuthenticationManager>(new JwtAuthenticationManager(Configuration[JwtSigningKey.ConfigurationKey]));
 
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
             {
@@ -46,7 +45,8 @@ namespace API
                     ValidateAudience = false,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Configuration["Security:JwtKey"]))
+                    // Same key bytes as JwtAuthenticationManager uses to sign the tokens.
+                    IssuerSigningKey = new SymmetricSecurityKey(JwtSigningKey.GetBytes(Configuration[JwtSigningKey.ConfigurationKey]))
                 };
             });
 
