@@ -1,5 +1,6 @@
 using System;
 using Core.Supports.Clients;
+using Core.Supports.Configs;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -51,19 +52,17 @@ namespace API
 
             services.AddControllers();
 
-            // Parsed once here, so a missing or malformed URL stops the API at startup.
-            var audDUrl = GetRequiredHttpUrl("Api:AudDUrl");
-            var lastFMUrl = GetRequiredHttpUrl("Api:LastFMUrl");
-
+            // Program.Main validates both URLs before the host runs, so a bad value is logged and exits with code 1
+            // instead of crashing here. GetRequired still throws the same message if that check is ever bypassed.
             services.AddHttpClient<AudDClient>(client =>
             {
-                client.BaseAddress = audDUrl;
+                client.BaseAddress = UpstreamUrls.GetRequired(Configuration, UpstreamUrls.AudDUrlKey);
                 client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
             });
 
             services.AddHttpClient<LastFMClient>(client =>
             {
-                client.BaseAddress = lastFMUrl;
+                client.BaseAddress = UpstreamUrls.GetRequired(Configuration, UpstreamUrls.LastFMUrlKey);
                 client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
             });
 
@@ -74,18 +73,6 @@ namespace API
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
                 swaggerGen.AddSecurityRequirement(SwashbuckleConfig.SecurityRequirements);
             });
-        }
-
-        private Uri GetRequiredHttpUrl(string key)
-        {
-            var value = Configuration[key];
-
-            if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new InvalidOperationException($"Configuration value '{key}' must be an absolute http or https URL (see appsettings.Example.json).");
-            }
-
-            return url;
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
