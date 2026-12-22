@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -33,6 +34,32 @@ namespace Core.Tests.BizLogics
         public void IsValidRecording_Base64Audio_ReturnsTrue()
         {
             Assert.True(RecognitionsBizLogic.IsValidRecording("SUQzAwAAAAAAAHFhLXNhbXBsZQ=="));
+        }
+
+        [Theory]
+        [InlineData("SUQzAwAAAAAAAHFhLXNhbXBsZQ==")]
+        [InlineData("QQ==")]
+        [InlineData("QUI=")]
+        [InlineData("QUJD")]
+        [InlineData("QUJD\r\nREVG\r\n")]
+        [InlineData("QUJD REVG Rw==")]
+        public void GetDecodedLength_IsAtLeastTheDecodedSizeAndNoMoreThanItsBlockSize(string base64)
+        {
+            var actual = Convert.FromBase64String(base64).Length;
+            var computed = RecognitionsBizLogic.GetDecodedLength(base64);
+
+            // Never too small; without whitespace, never more than the 2 bytes a final block can hold.
+            var maximum = base64.Any(char.IsWhiteSpace) ? int.MaxValue : actual + 2;
+            Assert.InRange(computed, actual, maximum);
+            Assert.True(RecognitionsBizLogic.IsValidRecording(base64));
+        }
+
+        [Fact]
+        public void GetDecodedLength_PaddedInput_IsExact()
+        {
+            Assert.Equal(19, RecognitionsBizLogic.GetDecodedLength("SUQzAwAAAAAAAHFhLXNhbXBsZQ=="));
+            Assert.Equal(1, RecognitionsBizLogic.GetDecodedLength("QQ=="));
+            Assert.Equal(2, RecognitionsBizLogic.GetDecodedLength("QUI="));
         }
 
         [Theory]

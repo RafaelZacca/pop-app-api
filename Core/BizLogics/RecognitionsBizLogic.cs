@@ -97,7 +97,19 @@ namespace Core.BizLogics
                 return false;
             }
 
-            return Convert.TryFromBase64String(base64, new byte[base64.Length], out _);
+            var decodedLength = GetDecodedLength(base64);
+
+            return decodedLength > 0 && Convert.TryFromBase64String(base64, new byte[decodedLength], out _);
+        }
+
+        // Upper bound of the decoded size: 3 bytes per 4 characters, minus the '=' padding.
+        // Whitespace (which the decoder skips) can only make it larger, never too small.
+        internal static int GetDecodedLength(string base64)
+        {
+            var trimmed = base64.TrimEnd();
+            var padding = trimmed.EndsWith("==") ? 2 : trimmed.EndsWith("=") ? 1 : 0;
+
+            return base64.Length / 4 * 3 - padding;
         }
 
         // The URL AudD downloads the recording from. Api:Url may or may not end with a slash.
