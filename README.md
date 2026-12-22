@@ -45,7 +45,7 @@ pop-app-api/
 
 ## ⚙️ Configuration
 
-The API reads its settings from `appsettings.json`, `appsettings.<Environment>.json`, environment variables (`Section__Key`, e.g. `Security__JwtKey`) and command-line arguments, nothing else, so a file such as `appsettings.Local.json` is not loaded. `PopAppApi/appsettings.Example.json` (below) lists every key. With Docker the values come from `.env`; for a bare run, set them as environment variables (see Getting Started, step 4).
+The API reads its settings from `appsettings.json`, `appsettings.<Environment>.json`, environment variables (`Section__Key`, e.g. `Security__JwtKey`) and command-line arguments, nothing else, so a file such as `appsettings.Local.json` is not loaded. `PopAppApi/appsettings.Example.json` (below) lists the application settings; `Database:MigrateOnStartup` (off by default) is covered in the Docker section. With Docker the values come from `.env`; for a bare run, set them as environment variables (see Getting Started, step 4).
 
 ```json
 {
@@ -147,7 +147,7 @@ cd PopApp-API
 ### 3. Set `API` as startup project
 
 ### 4. Set the settings and apply migrations (if needed)
-Export the settings first, in the shell you use for this step and the next one: `dotnet ef` needs the connection string, and the API checks all four at startup.
+Export the settings first, in the shell you use for this step and the next one: `dotnet ef` needs the connection string, and the API checks all four at startup. If you run from the IDE, set the same variables in its run configuration.
 ```bash
 export Security__JwtKey="$(openssl rand -base64 32)"   # at least 32 bytes in UTF-8
 export ConnectionStrings__DefaultConnection="Server=localhost,1433;Database=PopApp;User Id=sa;Password=<password>;"
