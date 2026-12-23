@@ -88,6 +88,15 @@ namespace Core.Tests.API
         }
 
         [Fact]
+        public void Paths_AreOnlyAuthAndRecognitionsPost()
+        {
+            var paths = GetDocument().Paths;
+
+            Assert.Equal(new[] { "/Auth", "/Recognitions" }, paths.Keys.OrderBy(path => path));
+            Assert.Equal(new[] { OperationType.Post }, paths["/Recognitions"].Operations.Keys);
+        }
+
+        [Fact]
         public void RecognitionRequestModel_HasOnlyRequiredBase64String()
         {
             var schema = GetDocument().Components.Schemas["RecognitionRequestModel"];

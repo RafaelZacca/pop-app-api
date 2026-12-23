@@ -12,7 +12,7 @@ namespace Core.Tests.Supports.Configs
         private const string ValidAudDUrl = "https://api.audd.io/";
         private const string ValidLastFMUrl = "http://ws.audioscrobbler.com/2.0/";
 
-        // Only the required settings: the AudD and Last.fm keys and Api:Url are left out on purpose.
+        // Only the required settings: the AudD and Last.fm keys are left out on purpose.
         private static Dictionary<string, string> ValidValues() => new Dictionary<string, string>
         {
             [JwtSigningKey.ConfigurationKey] = ValidJwtKey,

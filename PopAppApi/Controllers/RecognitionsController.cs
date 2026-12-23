@@ -61,39 +61,12 @@ namespace API.Controllers
         {
             try
             {
-                var result = await BizLogic.InsertAndRecognize(new RecognitionModel { Base64 = request?.Base64 });
+                var result = await BizLogic.Recognize(request?.Base64);
                 return Ok(result);
             }
             catch (RecognitionFailedException ex)
             {
-                // The cause is already logged with the recognition id; only the public message is returned.
-                return StatusCode((int)ex.StatusCode, ex.Message);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, ex.Message);
-                return StatusCode((int)HttpStatusCode.InternalServerError, "Something wrong happened in our servers, please try again or contact an administrator");
-            }
-        }
-
-        [AllowAnonymous]
-        [HttpGet("{id}/mp3")]
-        public async Task<IActionResult> GetMp3 (int id)
-        {
-            try
-            {
-                var bytes = await BizLogic.GetRecognitionBytes(id);
-
-                if (bytes == null)
-                {
-                    return NotFound("The requested recording does not exist.");
-                }
-
-                return File(bytes, "audio/mpeg", $"music.mp3", true);
-            }
-            catch (HttpFailedStatusException ex)
-            {
-                _logger.LogWarning(ex, ex.Message);
+                // The cause is already logged; only the public message is returned.
                 return StatusCode((int)ex.StatusCode, ex.Message);
             }
             catch (Exception ex)
