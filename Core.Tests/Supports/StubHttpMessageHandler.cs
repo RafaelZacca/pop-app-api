@@ -19,6 +19,17 @@ namespace Core.Tests.Supports
         public List<Uri> RequestUris { get; } = new List<Uri>();
         public List<string> RequestBodies { get; } = new List<string>();
 
+        // The parts of each multipart request (an empty list for any other request), read before the content is disposed.
+        public List<List<FormPart>> RequestParts { get; } = new List<List<FormPart>>();
+
+        public class FormPart
+        {
+            public string Name { get; set; }
+            public string FileName { get; set; }
+            public string MediaType { get; set; }
+            public byte[] Bytes { get; set; }
+        }
+
         private StubHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
         {
             _respond = respond;
@@ -61,7 +72,29 @@ namespace Core.Tests.Supports
         {
             RequestUris.Add(request.RequestUri);
             RequestBodies.Add(request.Content == null ? null : await request.Content.ReadAsStringAsync());
+            RequestParts.Add(await ReadParts(request.Content));
             return await _respond(request, cancellationToken);
+        }
+
+        private static async Task<List<FormPart>> ReadParts(HttpContent content)
+        {
+            var parts = new List<FormPart>();
+
+            if (content is MultipartContent multipart)
+            {
+                foreach (var part in multipart)
+                {
+                    parts.Add(new FormPart
+                    {
+                        Name = part.Headers.ContentDisposition?.Name?.Trim('"'),
+                        FileName = part.Headers.ContentDisposition?.FileName?.Trim('"'),
+                        MediaType = part.Headers.ContentType?.MediaType,
+                        Bytes = await part.ReadAsByteArrayAsync()
+                    });
+                }
+            }
+
+            return parts;
         }
     }
 }

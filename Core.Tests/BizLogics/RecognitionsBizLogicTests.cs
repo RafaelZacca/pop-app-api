@@ -62,15 +62,6 @@ namespace Core.Tests.BizLogics
             Assert.Equal(2, RecognitionsBizLogic.GetDecodedLength("QUI="));
         }
 
-        [Theory]
-        [InlineData("http://localhost:5080/")]
-        [InlineData("http://localhost:5080")]
-        [InlineData("http://localhost:5080//")]
-        public void BuildAudioUrl_WithOrWithoutTrailingSlash_HasNoDoubleSlash(string apiUrl)
-        {
-            Assert.Equal("http://localhost:5080/recognitions/7/mp3", RecognitionsBizLogic.BuildAudioUrl(apiUrl, 7));
-        }
-
         private static ImageLastFMModel Image(string size, string text)
         {
             return new ImageLastFMModel { Size = size, Text = text };
@@ -150,7 +141,7 @@ namespace Core.Tests.BizLogics
         {
             var bizLogic = CreateBizLogic(StubHttpMessageHandler.Routing(RouteLastFM));
 
-            var songs = await bizLogic.GetRecommendedSongs(1, new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             Assert.Collection(songs,
                 song => { Assert.Equal("No Images", song.Name); Assert.Null(song.Image.Url); },
@@ -169,7 +160,7 @@ namespace Core.Tests.BizLogics
                     : RouteLastFM(request));
             var bizLogic = CreateBizLogic(handler);
 
-            var songs = await bizLogic.GetRecommendedSongs(1, new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             var song = Assert.Single(songs);
             Assert.Equal("Three Images", song.Name);
@@ -185,7 +176,7 @@ namespace Core.Tests.BizLogics
         {
             var bizLogic = CreateBizLogic(StubHttpMessageHandler.Returning(HttpStatusCode.OK, body));
 
-            var songs = await bizLogic.GetRecommendedSongs(1, new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             Assert.Empty(songs);
         }
@@ -196,7 +187,7 @@ namespace Core.Tests.BizLogics
             var handler = StubHttpMessageHandler.Returning(HttpStatusCode.InternalServerError, "<html>down</html>", "text/html");
             var bizLogic = CreateBizLogic(handler);
 
-            var songs = await bizLogic.GetRecommendedSongs(1, new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             Assert.Empty(songs);
         }

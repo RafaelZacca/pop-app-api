@@ -18,19 +18,17 @@ using Xunit;
 
 namespace Core.Tests.BizLogics
 {
-    public class InsertAndRecognizeTests
+    public class RecognizeTests
     {
-        private const int StoredId = 42;
         private const string Recording = "SUQzAwAAAAAAAHFhLXNhbXBsZQ==";
         private const string SuccessBody = "{\"status\":\"success\",\"result\":{\"artist\":\"Queen\",\"title\":\"Bohemian Rhapsody\"}}";
         private const string SimilarTracksBody = "{\"similartracks\":{\"track\":[{\"mbid\":\"m1\",\"name\":\"Killer Queen\",\"artist\":{\"name\":\"Queen\"}}]}}";
 
-        /// <summary>RecognitionsBizLogic with the database calls replaced by in-memory records.</summary>
+        /// <summary>RecognitionsBizLogic with the database calls recorded, to prove the flow never makes them.</summary>
         private class RecordingBizLogic : RecognitionsBizLogic
         {
             public List<RecognitionModel> Inserted { get; } = new List<RecognitionModel>();
             public List<int> Deleted { get; } = new List<int>();
-            public bool FailDelete { get; set; }
 
             public RecordingBizLogic(AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsBizLogic> logger)
                 : base(TestConfiguration(), UnopenedContext(), audDClient, lastFMClient, logger)
@@ -41,7 +39,6 @@ namespace Core.Tests.BizLogics
             {
                 return new StubConfiguration(new Dictionary<string, string>
                 {
-                    ["Api:Url"] = "http://localhost:5080/",
                     ["Security:AudDKey"] = "audd-key",
                     ["Security:LastFMKey"] = "lastfm-key"
                 });
@@ -55,13 +52,13 @@ namespace Core.Tests.BizLogics
             public override Task<RecognitionModel> Insert(RecognitionModel entity, IDbContextTransaction inheritedTransaction = null)
             {
                 Inserted.Add(entity);
-                return Task.FromResult(new RecognitionModel { Id = StoredId, Base64 = entity.Base64 });
+                return Task.FromResult(new RecognitionModel { Id = 42, Base64 = entity.Base64 });
             }
 
             public override Task Delete(int id, IDbContextTransaction inheritedTransaction = null)
             {
                 Deleted.Add(id);
-                return FailDelete ? Task.FromException(new InvalidOperationException("database is down")) : Task.CompletedTask;
+                return Task.CompletedTask;
             }
         }
 
@@ -84,35 +81,41 @@ namespace Core.Tests.BizLogics
             return _logger.Entries.Where(e => e.Level >= LogLevel.Warning).ToList();
         }
 
+        private static void AssertStoredNothing(RecordingBizLogic bizLogic)
+        {
+            Assert.Empty(bizLogic.Inserted);
+            Assert.Empty(bizLogic.Deleted);
+        }
+
         [Fact]
-        public async Task Success_StoresOnceAndKeepsTheRecording()
+        public async Task Success_UploadsTheDecodedRecordingAndStoresNothing()
         {
             var audD = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
             var bizLogic = Create(audD);
 
-            var song = await bizLogic.InsertAndRecognize(new RecognitionModel { Base64 = Recording });
+            var song = await bizLogic.Recognize(Recording);
 
             Assert.Equal("Bohemian Rhapsody", song.Name);
             Assert.Equal("Killer Queen", Assert.Single(song.RecommendedSongs).Name);
-            Assert.Equal(Recording, Assert.Single(bizLogic.Inserted).Base64);
-            Assert.Empty(bizLogic.Deleted);
+            AssertStoredNothing(bizLogic);
             Assert.Empty(Problems());
-            Assert.Equal("http://localhost:5080/recognitions/42/mp3", HttpUtility.ParseQueryString(audD.RequestBodies[0])["url"]);
+            var file = Assert.Single(Assert.Single(audD.RequestParts), part => part.Name == "file");
+            Assert.Equal(Convert.FromBase64String(Recording), file.Bytes);
         }
 
         [Fact]
-        public async Task LastFMFailure_StillSucceedsAndKeepsTheRecording()
+        public async Task LastFMFailure_StillSucceedsAndStoresNothing()
         {
             var bizLogic = Create(
                 StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody),
                 StubHttpMessageHandler.Returning(HttpStatusCode.InternalServerError, "down", "text/plain"));
 
-            var song = await bizLogic.InsertAndRecognize(new RecognitionModel { Base64 = Recording });
+            var song = await bizLogic.Recognize(Recording);
 
             Assert.Empty(song.RecommendedSongs);
-            Assert.Empty(bizLogic.Deleted);
+            AssertStoredNothing(bizLogic);
             var warning = Assert.Single(Problems());
-            Assert.Contains("Recognition 42", warning.Message);
+            Assert.Contains("Last.fm recommendations are unavailable", warning.Message);
         }
 
         [Theory]
@@ -120,57 +123,31 @@ namespace Core.Tests.BizLogics
         [InlineData("{\"status\":\"error\",\"error\":{\"error_code\":900}}", HttpStatusCode.OK, HttpStatusCode.BadGateway)]
         [InlineData("{\"status\":\"error\",\"error\":{\"error_code\":500}}", HttpStatusCode.OK, HttpStatusCode.UnprocessableEntity)]
         [InlineData("<html>boom</html>", HttpStatusCode.InternalServerError, HttpStatusCode.BadGateway)]
-        public async Task RecognitionFailure_DeletesTheRecordingAndLogsOnce(string audDBody, HttpStatusCode audDStatus, HttpStatusCode expectedStatus)
+        public async Task RecognitionFailure_StoresNothingAndLogsOnce(string audDBody, HttpStatusCode audDStatus, HttpStatusCode expectedStatus)
         {
             var bizLogic = Create(StubHttpMessageHandler.Returning(audDStatus, audDBody));
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.InsertAndRecognize(new RecognitionModel { Base64 = Recording }));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.Recognize(Recording));
 
             Assert.Equal(expectedStatus, ex.StatusCode);
-            Assert.Single(bizLogic.Inserted);
-            Assert.Equal(new[] { StoredId }, bizLogic.Deleted);
+            AssertStoredNothing(bizLogic);
             var entry = Assert.Single(Problems());
             Assert.Equal(LogLevel.Warning, entry.Level);
-            Assert.Contains("Recognition 42 failed", entry.Message);
+            Assert.Contains("Recognition failed", entry.Message);
         }
 
         [Fact]
-        public async Task UnexpectedFailure_DeletesTheRecordingAndReturns500()
+        public async Task UnexpectedFailure_StoresNothingAndReturns500()
         {
             var bizLogic = Create(StubHttpMessageHandler.Throwing(new InvalidOperationException("unexpected")));
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.InsertAndRecognize(new RecognitionModel { Base64 = Recording }));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.Recognize(Recording));
 
             Assert.Equal(HttpStatusCode.InternalServerError, ex.StatusCode);
-            Assert.Equal(new[] { StoredId }, bizLogic.Deleted);
-            Assert.Equal(LogLevel.Error, Assert.Single(Problems()).Level);
-        }
-
-        [Fact]
-        public async Task FailedDelete_IsLoggedAndTheOriginalErrorIsReturned()
-        {
-            var bizLogic = Create(StubHttpMessageHandler.Returning(HttpStatusCode.OK, "{\"status\":\"error\",\"error\":{\"error_code\":900}}"));
-            bizLogic.FailDelete = true;
-
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.InsertAndRecognize(new RecognitionModel { Base64 = Recording }));
-
-            Assert.Equal(HttpStatusCode.BadGateway, ex.StatusCode);
-            Assert.Equal(new[] { StoredId }, bizLogic.Deleted);
-            Assert.Collection(Problems(),
-                e => Assert.Equal(LogLevel.Warning, e.Level),
-                e => { Assert.Equal(LogLevel.Error, e.Level); Assert.Contains("could not be deleted", e.Message); });
-        }
-
-        [Fact]
-        public async Task ClientSuppliedId_IsIgnored()
-        {
-            var bizLogic = Create(StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody));
-
-            await bizLogic.InsertAndRecognize(new RecognitionModel { Id = 5, Base64 = Recording });
-
-            var inserted = Assert.Single(bizLogic.Inserted);
-            Assert.Equal(0, inserted.Id);
-            Assert.Equal(Recording, inserted.Base64);
+            AssertStoredNothing(bizLogic);
+            var entry = Assert.Single(Problems());
+            Assert.Equal(LogLevel.Error, entry.Level);
+            Assert.Contains("Recognition failed", entry.Message);
         }
 
         [Theory]
@@ -182,11 +159,10 @@ namespace Core.Tests.BizLogics
             var audD = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
             var bizLogic = Create(audD);
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.InsertAndRecognize(new RecognitionModel { Base64 = base64 }));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.Recognize(base64));
 
             Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-            Assert.Empty(bizLogic.Inserted);
-            Assert.Empty(bizLogic.Deleted);
+            AssertStoredNothing(bizLogic);
             Assert.Empty(audD.RequestUris);
         }
     }
