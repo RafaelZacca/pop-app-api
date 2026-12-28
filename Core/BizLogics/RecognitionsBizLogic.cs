@@ -40,11 +40,7 @@ namespace Core.BizLogics
         /// </summary>
         public async Task<RecognizedSongModel> Recognize(string base64)
         {
-            if (!IsValidRecording(base64))
-            {
-                _logger.LogWarning("Recognition rejected: the request has no valid base64 recording.");
-                throw new RecognitionFailedException(HttpStatusCode.BadRequest, RecognitionFailedException.InvalidRecordingMessage, "Invalid base64 recording");
-            }
+            ValidateRecording(base64);
 
             var audio = Convert.FromBase64String(base64);
 
@@ -80,6 +76,19 @@ namespace Core.BizLogics
             {
                 _logger.LogError(ex, "Recognition failed unexpectedly");
                 throw new RecognitionFailedException(HttpStatusCode.InternalServerError, UnexpectedErrorMessage, ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Throws a 400 <see cref="RecognitionFailedException"/> (and logs it) when <paramref name="base64"/> is not a
+        /// valid base64 recording. <see cref="Recognize"/> runs this first; callers can also run it on its own beforehand.
+        /// </summary>
+        public void ValidateRecording(string base64)
+        {
+            if (!IsValidRecording(base64))
+            {
+                _logger.LogWarning("Recognition rejected: the request has no valid base64 recording.");
+                throw new RecognitionFailedException(HttpStatusCode.BadRequest, RecognitionFailedException.InvalidRecordingMessage, "Invalid base64 recording");
             }
         }
 

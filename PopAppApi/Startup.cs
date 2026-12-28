@@ -1,6 +1,8 @@
 using System;
 using Core.Supports.Clients;
 using Core.Supports.Configs;
+using Core.Supports.Idempotency;
+using Database.Models;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -67,6 +69,13 @@ namespace API
                 client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
             });
 
+            // One store for every request, kept in this process's memory: run a single instance of the API.
+            // Built on first use, after Program.Main has validated the idempotency limits, so a bad value is logged and
+            // exits with code 1 instead of crashing here. GetTtl and GetMaxEntries still throw the same message if that
+            // check is ever bypassed.
+            services.AddSingleton(_ => new IdempotencyStore<RecognizedSongModel>(
+                IdempotencySettings.GetTtl(Configuration), IdempotencySettings.GetMaxEntries(Configuration)));
+
             services.AddHealthChecks();
 
             services.AddSwaggerGen(swaggerGen =>
@@ -74,6 +83,7 @@ namespace API
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
                 swaggerGen.AddSecurityRequirement(SwashbuckleConfig.SecurityRequirements);
                 swaggerGen.SchemaFilter<AllowAdditionalPropertiesSchemaFilter>();
+                swaggerGen.OperationFilter<IdempotencyKeyOperationFilter>();
             });
         }
 
