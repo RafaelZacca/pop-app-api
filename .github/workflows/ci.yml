@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [development]
+  push:
+    branches: [development]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # Cancel superseded runs on pull requests; every push to development gets its own run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Build, test and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Start the .NET 5 SDK container
+        # The SDK image the Dockerfile and the README use. It runs as the runner user, so nothing
+        # in the workspace ends up owned by root, and the workspace and temp folders keep their paths.
+        run: |
+          docker run --detach --name sdk --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp --env DOTNET_CLI_TELEMETRY_OPTOUT=1 --env DOTNET_NOLOGO=1 \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --volume "$RUNNER_TEMP:$RUNNER_TEMP" \
+            --workdir "$GITHUB_WORKSPACE" \
+            mcr.microsoft.com/dotnet/sdk:5.0 sleep infinity
+
+      - name: Restore
+        run: docker exec sdk dotnet restore PopAppApi.sln
+
+      - name: Build
+        run: docker exec sdk dotnet build PopAppApi.sln --no-restore
+
+      - name: Unit tests
+        run: docker exec sdk dotnet test PopAppApi.sln --no-build
