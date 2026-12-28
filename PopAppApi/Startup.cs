@@ -1,6 +1,8 @@
 using System;
 using Core.Supports.Clients;
 using Core.Supports.Configs;
+using Core.Supports.Idempotency;
+using Database.Models;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -66,6 +68,10 @@ namespace API
                 client.BaseAddress = UpstreamUrls.GetRequired(Configuration, UpstreamUrls.LastFMUrlKey);
                 client.Timeout = TimeSpan.FromSeconds(UpstreamTimeoutSeconds);
             });
+
+            // One store for every request, kept in this process's memory: run a single instance of the API.
+            services.AddSingleton(new IdempotencyStore<RecognizedSongModel>(
+                IdempotencySettings.GetTtl(Configuration), IdempotencySettings.GetMaxEntries(Configuration)));
 
             services.AddHealthChecks();
 

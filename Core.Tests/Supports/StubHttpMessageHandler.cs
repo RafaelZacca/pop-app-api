@@ -54,6 +54,16 @@ namespace Core.Tests.Supports
             });
         }
 
+        // Waits for the gate, then answers every request with a fixed response.
+        public static StubHttpMessageHandler Gated(Task gate, HttpStatusCode statusCode, string body, string mediaType = "application/json")
+        {
+            return new StubHttpMessageHandler(async (_, __) =>
+            {
+                await gate;
+                return Response(statusCode, body, mediaType);
+            });
+        }
+
         // Answers each request with whatever the route function returns for it.
         public static StubHttpMessageHandler Routing(Func<HttpRequestMessage, HttpResponseMessage> route)
         {
