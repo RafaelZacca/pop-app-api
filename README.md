@@ -63,6 +63,10 @@ The API reads its settings from `appsettings.json`, `appsettings.<Environment>.j
     "AudDUrl": "https://api.audd.io/",
     "LastFMUrl": "http://ws.audioscrobbler.com/2.0/"
   },
+  "Idempotency": {
+    "TtlSeconds": 120,
+    "MaxEntries": 1000
+  },
   "Security": {
     "AudDKey": "",
     "LastFMKey": "YOUR-LASTFM-KEY",
@@ -75,6 +79,7 @@ The API checks these settings at startup and stops with exit code 1 and one erro
 - `Security:JwtKey`: at least 32 bytes in UTF-8 (the `YOUR-JWT-KEY` placeholder is too short). Generate one with `openssl rand -base64 32`.
 - `ConnectionStrings:DefaultConnection`: must be set.
 - `Api:AudDUrl` and `Api:LastFMUrl`: absolute http or https URLs.
+- `Idempotency:TtlSeconds` and `Idempotency:MaxEntries`: optional, positive whole numbers (defaults 120 and 1000).
 
 ---
 
@@ -127,8 +132,9 @@ docker compose up -d       # start again (schema is re-applied on a fresh volume
 - Changing `MSSQL_SA_PASSWORD` after the first start needs `docker compose down -v`, because SQL Server keeps the password in the volume.
 - Real audio recognition needs only AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`). The API uploads the recording to AudD with the recognition request and doesn't store it, so recognition works on a local run without a public URL.
 - To test recognition locally without keys, set `AUDD_URL` and `LASTFM_URL` in `.env` to a stub HTTP server on the host, e.g. `http://host.docker.internal:<port>/audd/` and `http://host.docker.internal:<port>/lastfm/`. The AudD stub receives a `multipart/form-data` POST with the audio in a `file` part (plus `return` and, when `AUDD_KEY` is set, `api_token`). Leave both blank to use the real services.
-- The API checks its settings at startup and stops with exit code 1 and one error entry naming every invalid key, shown in `docker compose logs api`. The checked settings are `JWT_KEY` (at least 32 bytes in UTF-8), `AUDD_URL` / `LASTFM_URL` (an absolute http or https URL), and on a bare `dotnet run` also `ConnectionStrings:DefaultConnection` (Compose always sets it). With the `restart: unless-stopped` policy, Compose keeps restarting the container (`docker ps` shows `Restarting (1)`, with one `fail:` entry per start). After fixing `.env`, run `docker compose up -d`: it recreates the container with the new values, while `docker compose restart` keeps the old ones.
+- The API checks its settings at startup and stops with exit code 1 and one error entry naming every invalid key, shown in `docker compose logs api`. The checked settings are `JWT_KEY` (at least 32 bytes in UTF-8), `AUDD_URL` / `LASTFM_URL` (an absolute http or https URL), `IDEMPOTENCY_TTL_SECONDS` / `IDEMPOTENCY_MAX_ENTRIES` (positive whole numbers, when set), and on a bare `dotnet run` also `ConnectionStrings:DefaultConnection` (Compose always sets it). With the `restart: unless-stopped` policy, Compose keeps restarting the container (`docker ps` shows `Restarting (1)`, with one `fail:` entry per start). After fixing `.env`, run `docker compose up -d`: it recreates the container with the new values, while `docker compose restart` keeps the old ones.
 - `POST /recognitions` responses: `200` with the song (`name`, `artistName`) and `recommendedSongs`, each with `name`, `artistName` and `image` (an empty `recommendedSongs` if Last.fm fails), `400` invalid or missing `base64`, `404` no song recognized, `422` audio AudD can't process, `502` recognition service error or unreachable, `504` recognition service timeout. Errors are plain text. Recordings are sent to AudD and never stored or served by the API.
+- `POST /recognitions` accepts an optional `Idempotency-Key` header (1 to 64 characters from `A-Za-z0-9._-`), e.g. a UUID per recording. When the same user repeats the same key and recording within `IDEMPOTENCY_TTL_SECONDS` (120 by default), the API returns the first `200` again with `Idempotency-Replayed: true` and doesn't call AudD or Last.fm again. A repeat that arrives while the first request is still running waits for it and gets the same response. Failures are not kept, so a retry with the same key recognizes again. A used key with a different recording gets `422`, and an invalid key (or more than one) gets `400`, both plain text. Keys are kept in memory (at most `IDEMPOTENCY_MAX_ENTRIES`, oldest dropped first): they are lost on restart and aren't shared between instances.
 - The .NET 5 (end-of-life) and SQL Server images are used as-is for this PoC.
 
 ---
@@ -182,7 +188,7 @@ Swagger UI is at the root of whichever URL the API listens on, e.g. `https://loc
 
 ## 🧪 Tests
 
-Unit tests (xUnit) cover the AudD upload and error handling, the Last.fm error handling, the input checks of `POST /recognitions`, the startup checks of the JWT key, the connection string and the upstream URLs, the `POST /auth` request model, and the generated Swagger document (paths, request schemas and the recognition response):
+Unit tests (xUnit) cover the AudD upload and error handling, the Last.fm error handling, the input checks of `POST /recognitions`, the startup checks of the JWT key, the connection string, the upstream URLs and the idempotency limits, the idempotency store and the `Idempotency-Key` handling, the `POST /auth` request model, and the generated Swagger document (paths, request schemas and the recognition response):
 ```bash
 dotnet test PopAppApi.sln
 ```
