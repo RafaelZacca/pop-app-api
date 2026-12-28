@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 using Database.Models;
 using API.Models;
 using API.Supports.Bases;
-using Core.BizLogics;
+using Core.Services;
 using Database.Supports.Contexts;
 using Microsoft.Extensions.Configuration;
 using Core.Supports.Clients;
@@ -21,13 +21,13 @@ namespace API.Controllers
     [Authorize]
     [ApiController]
     [Route("[controller]")]
-    public class RecognitionsController : BaseController<RecognitionModel, RecognitionsBizLogic>
+    public class RecognitionsController : BaseController<RecognitionModel, RecognitionsService>
     {
         private readonly IdempotencyStore<RecognizedSongModel> _idempotencyStore;
 
-        public RecognitionsController(ILogger<RecognitionsController> logger, PopAppContext context, IConfiguration configuration, AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsBizLogic> bizLogicLogger, IdempotencyStore<RecognizedSongModel> idempotencyStore) : base(logger)
+        public RecognitionsController(ILogger<RecognitionsController> logger, PopAppContext context, IConfiguration configuration, AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsService> serviceLogger, IdempotencyStore<RecognizedSongModel> idempotencyStore) : base(logger)
         {
-            BizLogic = new RecognitionsBizLogic(configuration, context, audDClient, lastFMClient, bizLogicLogger);
+            Service = new RecognitionsService(configuration, context, audDClient, lastFMClient, serviceLogger);
             _idempotencyStore = idempotencyStore;
         }
 
@@ -76,17 +76,17 @@ namespace API.Controllers
             {
                 if (key == null || userId == null)
                 {
-                    var result = await BizLogic.Recognize(request?.Base64);
+                    var result = await Service.Recognize(request?.Base64);
                     return Ok(result);
                 }
 
                 // An invalid recording is answered before the key is looked up, so it is never stored.
                 var base64 = request?.Base64;
-                BizLogic.ValidateRecording(base64);
+                Service.ValidateRecording(base64);
 
-                // The shared work captures only the biz logic and the recording, never this request's connection,
+                // The shared work captures only the service and the recording, never this request's connection,
                 // so it still finishes (and is stored) when the client that started it disconnects.
-                var call = _idempotencyStore.Run(userId, key, IdempotencyStore<RecognizedSongModel>.HashBody(base64), () => BizLogic.Recognize(base64));
+                var call = _idempotencyStore.Run(userId, key, IdempotencyStore<RecognizedSongModel>.HashBody(base64), () => Service.Recognize(base64));
                 if (call.Replayed)
                 {
                     Response.Headers[IdempotencyKey.ReplayedHeaderName] = "true";

@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 namespace Core.Support.Interfaces
 {
-    public interface IBizLogic<T> 
+    public interface IService<T> 
         where T: class
     {
         Task<IEnumerable<T>> GetAll(IDictionary<string, string> query = null, IDbContextTransaction inheritedTransaction = null);

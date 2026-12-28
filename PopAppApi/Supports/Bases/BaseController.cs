@@ -11,9 +11,9 @@ namespace API.Supports.Bases
 {
     public abstract class BaseController<T, Y> : ControllerBase
         where T : class
-        where Y : class, IBizLogic<T>
+        where Y : class, IService<T>
     {
-        protected Y BizLogic;
+        protected Y Service;
         protected readonly ILogger<BaseController<T, Y>> _logger;
 
         public BaseController(ILogger<BaseController<T, Y>> logger)
@@ -25,7 +25,7 @@ namespace API.Supports.Bases
         {
             try
             {
-                return Ok(await BizLogic.GetAll(query));
+                return Ok(await Service.GetAll(query));
             }
             catch (HttpFailedStatusException ex)
             {
@@ -43,7 +43,7 @@ namespace API.Supports.Bases
         {
             try
             {
-                return Ok(await BizLogic.Get(id));
+                return Ok(await Service.Get(id));
             }
             catch (HttpFailedStatusException ex)
             {
@@ -61,7 +61,7 @@ namespace API.Supports.Bases
         {
             try
             {
-                return Ok(await BizLogic.Insert(request));
+                return Ok(await Service.Insert(request));
             }
             catch (HttpFailedStatusException ex)
             {
@@ -79,7 +79,7 @@ namespace API.Supports.Bases
         {
             try
             {
-                return Ok(await BizLogic.Update(id, request));
+                return Ok(await Service.Update(id, request));
             }
             catch (HttpFailedStatusException ex)
             {
@@ -97,7 +97,7 @@ namespace API.Supports.Bases
         {
             try
             {
-                await BizLogic.Delete(id);
+                await Service.Delete(id);
                 return Ok();
             }
             catch (HttpFailedStatusException ex)

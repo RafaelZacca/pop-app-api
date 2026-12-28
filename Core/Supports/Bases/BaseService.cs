@@ -9,14 +9,14 @@ using System.Threading.Tasks;
 
 namespace Core.Supports.Bases
 {
-    public abstract class BaseBizLogic<Y, T> : IBizLogic<T>
+    public abstract class BaseService<Y, T> : IService<T>
         where T : BaseModel
         where Y : IRepository<T>
     {
         protected Y Repository;
         protected readonly IConfiguration Configuration;
 
-        public BaseBizLogic(IConfiguration configuration)
+        public BaseService(IConfiguration configuration)
         {
             Configuration = configuration;
         }

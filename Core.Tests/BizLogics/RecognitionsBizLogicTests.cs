@@ -1,6 +1,6 @@
 ﻿using Core.AudDModels;
-using Core.BizLogics;
 using Core.LastFMModels;
+using Core.Services;
 using Core.Supports.Clients;
 using Core.Tests.Supports;
 using Database.Supports.Contexts;
@@ -27,13 +27,13 @@ namespace Core.Tests.BizLogics
         [InlineData("abc")]
         public void IsValidRecording_InvalidInput_ReturnsFalse(string base64)
         {
-            Assert.False(RecognitionsBizLogic.IsValidRecording(base64));
+            Assert.False(RecognitionsService.IsValidRecording(base64));
         }
 
         [Fact]
         public void IsValidRecording_Base64Audio_ReturnsTrue()
         {
-            Assert.True(RecognitionsBizLogic.IsValidRecording("SUQzAwAAAAAAAHFhLXNhbXBsZQ=="));
+            Assert.True(RecognitionsService.IsValidRecording("SUQzAwAAAAAAAHFhLXNhbXBsZQ=="));
         }
 
         [Theory]
@@ -46,20 +46,20 @@ namespace Core.Tests.BizLogics
         public void GetDecodedLength_IsAtLeastTheDecodedSizeAndNoMoreThanItsBlockSize(string base64)
         {
             var actual = Convert.FromBase64String(base64).Length;
-            var computed = RecognitionsBizLogic.GetDecodedLength(base64);
+            var computed = RecognitionsService.GetDecodedLength(base64);
 
             // Never too small; without whitespace, never more than the 2 bytes a final block can hold.
             var maximum = base64.Any(char.IsWhiteSpace) ? int.MaxValue : actual + 2;
             Assert.InRange(computed, actual, maximum);
-            Assert.True(RecognitionsBizLogic.IsValidRecording(base64));
+            Assert.True(RecognitionsService.IsValidRecording(base64));
         }
 
         [Fact]
         public void GetDecodedLength_PaddedInput_IsExact()
         {
-            Assert.Equal(19, RecognitionsBizLogic.GetDecodedLength("SUQzAwAAAAAAAHFhLXNhbXBsZQ=="));
-            Assert.Equal(1, RecognitionsBizLogic.GetDecodedLength("QQ=="));
-            Assert.Equal(2, RecognitionsBizLogic.GetDecodedLength("QUI="));
+            Assert.Equal(19, RecognitionsService.GetDecodedLength("SUQzAwAAAAAAAHFhLXNhbXBsZQ=="));
+            Assert.Equal(1, RecognitionsService.GetDecodedLength("QQ=="));
+            Assert.Equal(2, RecognitionsService.GetDecodedLength("QUI="));
         }
 
         private static ImageLastFMModel Image(string size, string text)
@@ -70,15 +70,15 @@ namespace Core.Tests.BizLogics
         [Fact]
         public void SelectImageUrl_NoImages_ReturnsNull()
         {
-            Assert.Null(RecognitionsBizLogic.SelectImageUrl(null));
-            Assert.Null(RecognitionsBizLogic.SelectImageUrl(new List<ImageLastFMModel>()));
-            Assert.Null(RecognitionsBizLogic.SelectImageUrl(new List<ImageLastFMModel> { Image("large", ""), null }));
+            Assert.Null(RecognitionsService.SelectImageUrl(null));
+            Assert.Null(RecognitionsService.SelectImageUrl(new List<ImageLastFMModel>()));
+            Assert.Null(RecognitionsService.SelectImageUrl(new List<ImageLastFMModel> { Image("large", ""), null }));
         }
 
         [Fact]
         public void SelectImageUrl_OneImage_ReturnsIt()
         {
-            Assert.Equal("s.png", RecognitionsBizLogic.SelectImageUrl(new List<ImageLastFMModel> { Image("small", "s.png") }));
+            Assert.Equal("s.png", RecognitionsService.SelectImageUrl(new List<ImageLastFMModel> { Image("small", "s.png") }));
         }
 
         [Fact]
@@ -86,7 +86,7 @@ namespace Core.Tests.BizLogics
         {
             var images = new List<ImageLastFMModel> { Image("small", "s.png"), Image("medium", "m.png"), Image("large", "l.png") };
 
-            Assert.Equal("l.png", RecognitionsBizLogic.SelectImageUrl(images));
+            Assert.Equal("l.png", RecognitionsService.SelectImageUrl(images));
         }
 
         [Fact]
@@ -94,7 +94,7 @@ namespace Core.Tests.BizLogics
         {
             var images = new List<ImageLastFMModel> { Image("extralarge", "xl.png"), Image("small", "s.png"), Image("medium", "m.png") };
 
-            Assert.Equal("xl.png", RecognitionsBizLogic.SelectImageUrl(images));
+            Assert.Equal("xl.png", RecognitionsService.SelectImageUrl(images));
         }
 
         private const string SimilarTracksBody = "{\"similartracks\":{\"track\":[" +
@@ -125,7 +125,7 @@ namespace Core.Tests.BizLogics
             }
         }
 
-        private static RecognitionsBizLogic CreateBizLogic(StubHttpMessageHandler lastFMHandler)
+        private static RecognitionsService CreateBizLogic(StubHttpMessageHandler lastFMHandler)
         {
             var configuration = new StubConfiguration(new Dictionary<string, string> { ["Security:LastFMKey"] = "test-key" });
             // No database access happens in these tests; the context is never opened.
@@ -133,7 +133,7 @@ namespace Core.Tests.BizLogics
             var audDClient = new AudDClient(new HttpClient(StubHttpMessageHandler.Throwing(new InvalidOperationException("AudD is not called"))));
             var lastFMClient = new LastFMClient(new HttpClient(lastFMHandler) { BaseAddress = new Uri("http://lastfm.test/2.0/") });
 
-            return new RecognitionsBizLogic(configuration, context, audDClient, lastFMClient, NullLogger<RecognitionsBizLogic>.Instance);
+            return new RecognitionsService(configuration, context, audDClient, lastFMClient, NullLogger<RecognitionsService>.Instance);
         }
 
         [Fact]

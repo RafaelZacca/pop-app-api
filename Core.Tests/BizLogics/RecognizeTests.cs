@@ -1,4 +1,4 @@
-﻿using Core.BizLogics;
+﻿using Core.Services;
 using Core.Supports.Clients;
 using Core.Supports.Exceptions;
 using Core.Tests.Supports;
@@ -26,12 +26,12 @@ namespace Core.Tests.BizLogics
         private const string SimilarTracksBody = "{\"similartracks\":{\"track\":[{\"mbid\":\"m1\",\"name\":\"Killer Queen\",\"artist\":{\"name\":\"Queen\"}}]}}";
 
         /// <summary>RecognitionsBizLogic with the database calls recorded, to prove the flow never makes them.</summary>
-        private class RecordingBizLogic : RecognitionsBizLogic
+        private class RecordingBizLogic : RecognitionsService
         {
             public List<RecognitionModel> Inserted { get; } = new List<RecognitionModel>();
             public List<int> Deleted { get; } = new List<int>();
 
-            public RecordingBizLogic(AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsBizLogic> logger)
+            public RecordingBizLogic(AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsService> logger)
                 : base(TestConfiguration(), UnopenedContext(), audDClient, lastFMClient, logger)
             {
             }
@@ -63,7 +63,7 @@ namespace Core.Tests.BizLogics
             }
         }
 
-        private readonly ListLogger<RecognitionsBizLogic> _logger = new ListLogger<RecognitionsBizLogic>();
+        private readonly ListLogger<RecognitionsService> _logger = new ListLogger<RecognitionsService>();
 
         private RecordingBizLogic Create(StubHttpMessageHandler audDHandler, StubHttpMessageHandler lastFMHandler = null)
         {
