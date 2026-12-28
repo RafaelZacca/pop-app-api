@@ -1,6 +1,6 @@
 ﻿using API.Controllers;
 using API.Models;
-using Core.BizLogics;
+using Core.Services;
 using Core.Supports.Clients;
 using Core.Supports.Exceptions;
 using Core.Supports.Idempotency;
@@ -63,7 +63,7 @@ namespace Core.Tests.API.Controllers
             }
 
             return new RecognitionsController(
-                new ListLogger<RecognitionsController>(), context, configuration, audDClient, lastFMClient, new ListLogger<RecognitionsBizLogic>(), _store)
+                new ListLogger<RecognitionsController>(), context, configuration, audDClient, lastFMClient, new ListLogger<RecognitionsService>(), _store)
             {
                 ControllerContext = new ControllerContext { HttpContext = httpContext }
             };

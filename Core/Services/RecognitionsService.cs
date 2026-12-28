@@ -14,17 +14,17 @@ using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 
-namespace Core.BizLogics
+namespace Core.Services
 {
-    public class RecognitionsBizLogic : BaseBizLogic<RecognitionsRepository, RecognitionModel>
+    public class RecognitionsService : BaseService<RecognitionsRepository, RecognitionModel>
     {
         private const string UnexpectedErrorMessage = "Something wrong happened in our servers, please try again or contact an administrator";
 
         private readonly AudDClient _audDClient;
         private readonly LastFMClient _lastFMClient;
-        private readonly ILogger<RecognitionsBizLogic> _logger;
+        private readonly ILogger<RecognitionsService> _logger;
 
-        public RecognitionsBizLogic(IConfiguration configuration, PopAppContext context, AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsBizLogic> logger) : base(configuration)
+        public RecognitionsService(IConfiguration configuration, PopAppContext context, AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsService> logger) : base(configuration)
         {
             Repository = new RecognitionsRepository(context);
             _audDClient = audDClient;

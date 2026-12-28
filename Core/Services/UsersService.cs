@@ -8,11 +8,11 @@ using Microsoft.Extensions.Configuration;
 using System;
 using System.Threading.Tasks;
 
-namespace Core.BizLogics
+namespace Core.Services
 {
-    public class UsersBizLogic : BaseBizLogic<UsersRepository, UserModel>
+    public class UsersService : BaseService<UsersRepository, UserModel>
     {
-        public UsersBizLogic(IConfiguration configuration, PopAppContext context) : base(configuration)
+        public UsersService(IConfiguration configuration, PopAppContext context) : base(configuration)
         {
             Repository = new UsersRepository(context);
         }

@@ -1,6 +1,6 @@
 ﻿using API.Models;
 using API.Supports.Interfaces;
-using Core.BizLogics;
+using Core.Services;
 using Database.Models;
 using Database.Supports.Contexts;
 using Microsoft.AspNetCore.Identity;
@@ -18,13 +18,13 @@ namespace API.Controllers
     {
         private readonly IJwtAuthenticationManager _authenticationManager;
         private readonly ILogger<AuthController> _logger;
-        protected UsersBizLogic BizLogic { get; }
+        protected UsersService Service { get; }
 
         public AuthController(IJwtAuthenticationManager authenticationManager, ILogger<AuthController> logger, PopAppContext context, IConfiguration configuration)
         {
             _authenticationManager = authenticationManager;
             _logger = logger;
-            BizLogic = new UsersBizLogic(configuration, context);
+            Service = new UsersService(configuration, context);
         }
 
         [HttpPost]
@@ -39,7 +39,7 @@ namespace API.Controllers
                         UserName = request.UserName,
                         Password = request.Password
                     };
-                    var user = await BizLogic.GetOrInsertUser(userCredentials);
+                    var user = await Service.GetOrInsertUser(userCredentials);
                     if (user != null && new PasswordHasher<string>().VerifyHashedPassword(userCredentials.UserName, user.Password, userCredentials.Password) == PasswordVerificationResult.Success)
                     {
                         var token = _authenticationManager.Authenticate(user.Id, user.UserName);

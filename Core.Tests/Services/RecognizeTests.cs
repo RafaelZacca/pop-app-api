@@ -1,4 +1,4 @@
-﻿using Core.BizLogics;
+﻿using Core.Services;
 using Core.Supports.Clients;
 using Core.Supports.Exceptions;
 using Core.Tests.Supports;
@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 using System.Web;
 using Xunit;
 
-namespace Core.Tests.BizLogics
+namespace Core.Tests.Services
 {
     public class RecognizeTests
     {
@@ -25,13 +25,13 @@ namespace Core.Tests.BizLogics
         private const string SuccessBody = "{\"status\":\"success\",\"result\":{\"artist\":\"Queen\",\"title\":\"Bohemian Rhapsody\"}}";
         private const string SimilarTracksBody = "{\"similartracks\":{\"track\":[{\"mbid\":\"m1\",\"name\":\"Killer Queen\",\"artist\":{\"name\":\"Queen\"}}]}}";
 
-        /// <summary>RecognitionsBizLogic with the database calls recorded, to prove the flow never makes them.</summary>
-        private class RecordingBizLogic : RecognitionsBizLogic
+        /// <summary>RecognitionsService with the database calls recorded, to prove the flow never makes them.</summary>
+        private class RecordingService : RecognitionsService
         {
             public List<RecognitionModel> Inserted { get; } = new List<RecognitionModel>();
             public List<int> Deleted { get; } = new List<int>();
 
-            public RecordingBizLogic(AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsBizLogic> logger)
+            public RecordingService(AudDClient audDClient, LastFMClient lastFMClient, ILogger<RecognitionsService> logger)
                 : base(TestConfiguration(), UnopenedContext(), audDClient, lastFMClient, logger)
             {
             }
@@ -63,9 +63,9 @@ namespace Core.Tests.BizLogics
             }
         }
 
-        private readonly ListLogger<RecognitionsBizLogic> _logger = new ListLogger<RecognitionsBizLogic>();
+        private readonly ListLogger<RecognitionsService> _logger = new ListLogger<RecognitionsService>();
 
-        private RecordingBizLogic Create(StubHttpMessageHandler audDHandler, StubHttpMessageHandler lastFMHandler = null)
+        private RecordingService Create(StubHttpMessageHandler audDHandler, StubHttpMessageHandler lastFMHandler = null)
         {
             lastFMHandler ??= StubHttpMessageHandler.Routing(request =>
                 HttpUtility.ParseQueryString(request.RequestUri.Query)["method"] == "track.getsimilar"
@@ -74,7 +74,7 @@ namespace Core.Tests.BizLogics
 
             var audDClient = new AudDClient(new HttpClient(audDHandler) { BaseAddress = new Uri("http://audd.test/") });
             var lastFMClient = new LastFMClient(new HttpClient(lastFMHandler) { BaseAddress = new Uri("http://lastfm.test/2.0/") });
-            return new RecordingBizLogic(audDClient, lastFMClient, _logger);
+            return new RecordingService(audDClient, lastFMClient, _logger);
         }
 
         private List<(LogLevel Level, string Message)> Problems()
@@ -82,10 +82,10 @@ namespace Core.Tests.BizLogics
             return _logger.Entries.Where(e => e.Level >= LogLevel.Warning).ToList();
         }
 
-        private static void AssertStoredNothing(RecordingBizLogic bizLogic)
+        private static void AssertStoredNothing(RecordingService service)
         {
-            Assert.Empty(bizLogic.Inserted);
-            Assert.Empty(bizLogic.Deleted);
+            Assert.Empty(service.Inserted);
+            Assert.Empty(service.Deleted);
         }
 
         /// <summary>Serializes the way <c>AddControllers()</c> does by default: camelCase, nulls written.</summary>
@@ -98,14 +98,14 @@ namespace Core.Tests.BizLogics
         public async Task Success_UploadsTheDecodedRecordingAndStoresNothing()
         {
             var audD = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
-            var bizLogic = Create(audD);
+            var service = Create(audD);
 
-            var song = await bizLogic.Recognize(Recording);
+            var song = await service.Recognize(Recording);
 
             Assert.Equal("Bohemian Rhapsody", song.Name);
             Assert.Equal("Queen", song.ArtistName);
             Assert.Equal("Killer Queen", Assert.Single(song.RecommendedSongs).Name);
-            AssertStoredNothing(bizLogic);
+            AssertStoredNothing(service);
             Assert.Empty(Problems());
             var file = Assert.Single(Assert.Single(audD.RequestParts), part => part.Name == "file");
             Assert.Equal(Convert.FromBase64String(Recording), file.Bytes);
@@ -114,9 +114,9 @@ namespace Core.Tests.BizLogics
         [Fact]
         public async Task Success_ResponseHasNoTopLevelImage()
         {
-            var bizLogic = Create(StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody));
+            var service = Create(StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody));
 
-            var json = AsApiJson(await bizLogic.Recognize(Recording));
+            var json = AsApiJson(await service.Recognize(Recording));
 
             Assert.Equal(new[] { "name", "artistName", "recommendedSongs" }, json.EnumerateObject().Select(property => property.Name));
             Assert.Equal("Bohemian Rhapsody", json.GetProperty("name").GetString());
@@ -134,17 +134,17 @@ namespace Core.Tests.BizLogics
         [Fact]
         public async Task LastFMFailure_StillSucceedsAndStoresNothing()
         {
-            var bizLogic = Create(
+            var service = Create(
                 StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody),
                 StubHttpMessageHandler.Returning(HttpStatusCode.InternalServerError, "down", "text/plain"));
 
-            var song = await bizLogic.Recognize(Recording);
+            var song = await service.Recognize(Recording);
 
             Assert.Empty(song.RecommendedSongs);
             var json = AsApiJson(song);
             Assert.False(json.TryGetProperty("image", out _));
             Assert.Empty(json.GetProperty("recommendedSongs").EnumerateArray());
-            AssertStoredNothing(bizLogic);
+            AssertStoredNothing(service);
             var warning = Assert.Single(Problems());
             Assert.Contains("Last.fm recommendations are unavailable", warning.Message);
         }
@@ -156,12 +156,12 @@ namespace Core.Tests.BizLogics
         [InlineData("<html>boom</html>", HttpStatusCode.InternalServerError, HttpStatusCode.BadGateway)]
         public async Task RecognitionFailure_StoresNothingAndLogsOnce(string audDBody, HttpStatusCode audDStatus, HttpStatusCode expectedStatus)
         {
-            var bizLogic = Create(StubHttpMessageHandler.Returning(audDStatus, audDBody));
+            var service = Create(StubHttpMessageHandler.Returning(audDStatus, audDBody));
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.Recognize(Recording));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => service.Recognize(Recording));
 
             Assert.Equal(expectedStatus, ex.StatusCode);
-            AssertStoredNothing(bizLogic);
+            AssertStoredNothing(service);
             var entry = Assert.Single(Problems());
             Assert.Equal(LogLevel.Warning, entry.Level);
             Assert.Contains("Recognition failed", entry.Message);
@@ -170,12 +170,12 @@ namespace Core.Tests.BizLogics
         [Fact]
         public async Task UnexpectedFailure_StoresNothingAndReturns500()
         {
-            var bizLogic = Create(StubHttpMessageHandler.Throwing(new InvalidOperationException("unexpected")));
+            var service = Create(StubHttpMessageHandler.Throwing(new InvalidOperationException("unexpected")));
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.Recognize(Recording));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => service.Recognize(Recording));
 
             Assert.Equal(HttpStatusCode.InternalServerError, ex.StatusCode);
-            AssertStoredNothing(bizLogic);
+            AssertStoredNothing(service);
             var entry = Assert.Single(Problems());
             Assert.Equal(LogLevel.Error, entry.Level);
             Assert.Contains("Recognition failed", entry.Message);
@@ -188,12 +188,12 @@ namespace Core.Tests.BizLogics
         public async Task InvalidRecording_StoresNothingAndDoesNotCallAudD(string base64)
         {
             var audD = StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody);
-            var bizLogic = Create(audD);
+            var service = Create(audD);
 
-            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => bizLogic.Recognize(base64));
+            var ex = await Assert.ThrowsAsync<RecognitionFailedException>(() => service.Recognize(base64));
 
             Assert.Equal(HttpStatusCode.BadRequest, ex.StatusCode);
-            AssertStoredNothing(bizLogic);
+            AssertStoredNothing(service);
             Assert.Empty(audD.RequestUris);
         }
     }
