@@ -39,5 +39,32 @@ jobs:
       - name: Build
         run: docker exec sdk dotnet build PopAppApi.sln --no-restore
 
-      - name: Unit tests
-        run: docker exec sdk dotnet test PopAppApi.sln --no-build
+      - name: Unit tests with coverage
+        run: |
+          docker exec sdk dotnet test PopAppApi.sln --no-build \
+            --collect "XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage/pr"
+
+      - name: Check out the base branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Measure base branch coverage
+        if: github.event_name == 'pull_request'
+        # Uses this branch's test project, which declares the coverage collector, so the base needs
+        # no coverage setup of its own. The base's code and tests are unchanged.
+        run: |
+          cp Core.Tests/Core.Tests.csproj base/Core.Tests/Core.Tests.csproj \
+            && docker exec --workdir "$GITHUB_WORKSPACE/base" sdk dotnet test PopAppApi.sln \
+              --collect "XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage/base" \
+            || { echo "::error::Cannot measure the base branch coverage: its build or unit tests failed"; exit 1; }
+
+      - name: Coverage check
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            node .github/scripts/coverage-compare.js "$RUNNER_TEMP/coverage/pr" "$RUNNER_TEMP/coverage/base"
+          else
+            node .github/scripts/coverage-compare.js "$RUNNER_TEMP/coverage/pr"
+          fi
