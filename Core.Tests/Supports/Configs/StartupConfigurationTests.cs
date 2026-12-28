@@ -91,5 +91,17 @@ namespace Core.Tests.Supports.Configs
 
             Assert.Equal(UpstreamUrls.Validate(configuration), StartupConfiguration.Validate(configuration));
         }
+
+        [Fact]
+        public void Validate_InvalidIdempotencySettings_AreReported()
+        {
+            var values = ValidValues();
+            values[IdempotencySettings.TtlSecondsKey] = "0";
+            values[IdempotencySettings.MaxEntriesKey] = "many";
+            var configuration = new StubConfiguration(values);
+
+            Assert.Equal(IdempotencySettings.Validate(configuration), StartupConfiguration.Validate(configuration));
+            Assert.Equal(2, StartupConfiguration.Validate(configuration).Count);
+        }
     }
 }

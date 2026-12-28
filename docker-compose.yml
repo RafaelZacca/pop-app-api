@@ -34,6 +34,8 @@ services:
       Security__LastFMKey: ${LASTFM_KEY:-}
       Api__AudDUrl: ${AUDD_URL:-https://api.audd.io/}
       Api__LastFMUrl: ${LASTFM_URL:-http://ws.audioscrobbler.com/2.0/}
+      Idempotency__TtlSeconds: ${IDEMPOTENCY_TTL_SECONDS:-120}
+      Idempotency__MaxEntries: ${IDEMPOTENCY_MAX_ENTRIES:-1000}
       Database__MigrateOnStartup: "true"
     ports:
       - "${API_PORT:-5080}:8080"

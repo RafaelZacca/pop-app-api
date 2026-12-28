@@ -11,8 +11,8 @@ namespace Core.Supports.Configs
         public const string ConnectionStringKey = "ConnectionStrings:DefaultConnection";
 
         /// <summary>
-        /// Returns one message per invalid setting, in this order: the JWT key, the connection string, then the
-        /// upstream URLs. Empty when all are valid. No message includes the configured value.
+        /// Returns one message per invalid setting, in this order: the JWT key, the connection string, the
+        /// upstream URLs, then the idempotency limits. Empty when all are valid. No message includes the configured value.
         /// </summary>
         public static IReadOnlyList<string> Validate(IConfiguration configuration)
         {
@@ -33,6 +33,7 @@ namespace Core.Supports.Configs
             }
 
             errors.AddRange(UpstreamUrls.Validate(configuration));
+            errors.AddRange(IdempotencySettings.Validate(configuration));
 
             return errors;
         }
