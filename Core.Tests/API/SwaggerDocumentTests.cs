@@ -1,5 +1,6 @@
 ﻿using API;
 using Core.Supports.Configs;
+using Core.Supports.Idempotency;
 using Core.Tests.Supports;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -130,6 +131,53 @@ namespace Core.Tests.API
 
             Assert.Equal("ImageModel", schemas["SongModel"].Properties["image"].Reference.Id);
             Assert.Equal(new[] { "height", "url", "width" }, schemas["ImageModel"].Properties.Keys.OrderBy(name => name));
+        }
+
+        [Fact]
+        public void RecognitionsPost_DocumentsTheOptionalIdempotencyKeyHeader()
+        {
+            var operation = GetDocument().Paths["/Recognitions"].Operations[OperationType.Post];
+
+            var parameter = Assert.Single(operation.Parameters);
+            Assert.Equal("Idempotency-Key", parameter.Name);
+            Assert.Equal(ParameterLocation.Header, parameter.In);
+            Assert.False(parameter.Required);
+            Assert.Equal("string", parameter.Schema.Type);
+            Assert.Equal(64, parameter.Schema.MaxLength);
+            Assert.Equal(IdempotencyKey.Pattern, parameter.Schema.Pattern);
+            Assert.Contains("Idempotency-Replayed: true", parameter.Description);
+        }
+
+        [Theory]
+        [InlineData("400")]
+        [InlineData("422")]
+        public void RecognitionsPost_DocumentsTheKeyErrorsAsPlainText(string statusCode)
+        {
+            var response = GetDocument().Paths["/Recognitions"].Operations[OperationType.Post].Responses[statusCode];
+
+            Assert.Contains("Idempotency-Key", response.Description);
+            var content = Assert.Single(response.Content);
+            Assert.Equal("text/plain", content.Key);
+            Assert.Equal("string", content.Value.Schema.Type);
+        }
+
+        [Fact]
+        public void RecognitionsPost_OkResponseDocumentsTheReplayedHeader()
+        {
+            var ok = GetDocument().Paths["/Recognitions"].Operations[OperationType.Post].Responses["200"];
+
+            var header = Assert.Single(ok.Headers);
+            Assert.Equal("Idempotency-Replayed", header.Key);
+            Assert.Equal("string", header.Value.Schema.Type);
+        }
+
+        [Fact]
+        public void AuthPost_HasNoIdempotencyKeyHeader()
+        {
+            var operation = GetDocument().Paths["/Auth"].Operations[OperationType.Post];
+
+            Assert.DoesNotContain(operation.Parameters, parameter => parameter.Name == "Idempotency-Key");
+            Assert.False(operation.Responses.ContainsKey("422"));
         }
     }
 }

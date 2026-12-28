@@ -80,6 +80,7 @@ namespace API
                 swaggerGen.AddSecurityDefinition("Bearer", SwashbuckleConfig.SecurityScheme);
                 swaggerGen.AddSecurityRequirement(SwashbuckleConfig.SecurityRequirements);
                 swaggerGen.SchemaFilter<AllowAdditionalPropertiesSchemaFilter>();
+                swaggerGen.OperationFilter<IdempotencyKeyOperationFilter>();
             });
         }
 
