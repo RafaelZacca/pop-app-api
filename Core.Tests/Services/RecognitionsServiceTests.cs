@@ -15,9 +15,9 @@ using System.Threading.Tasks;
 using System.Web;
 using Xunit;
 
-namespace Core.Tests.BizLogics
+namespace Core.Tests.Services
 {
-    public class RecognitionsBizLogicTests
+    public class RecognitionsServiceTests
     {
         [Theory]
         [InlineData(null)]
@@ -125,7 +125,7 @@ namespace Core.Tests.BizLogics
             }
         }
 
-        private static RecognitionsService CreateBizLogic(StubHttpMessageHandler lastFMHandler)
+        private static RecognitionsService CreateService(StubHttpMessageHandler lastFMHandler)
         {
             var configuration = new StubConfiguration(new Dictionary<string, string> { ["Security:LastFMKey"] = "test-key" });
             // No database access happens in these tests; the context is never opened.
@@ -139,9 +139,9 @@ namespace Core.Tests.BizLogics
         [Fact]
         public async Task GetRecommendedSongs_TracksWithZeroOneOrThreeImagesOrFailedInfo_KeepsEveryTrack()
         {
-            var bizLogic = CreateBizLogic(StubHttpMessageHandler.Routing(RouteLastFM));
+            var service = CreateService(StubHttpMessageHandler.Routing(RouteLastFM));
 
-            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await service.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             Assert.Collection(songs,
                 song => { Assert.Equal("No Images", song.Name); Assert.Null(song.Image.Url); },
@@ -158,9 +158,9 @@ namespace Core.Tests.BizLogics
                 HttpUtility.ParseQueryString(request.RequestUri.Query)["method"] == "track.getsimilar"
                     ? StubHttpMessageHandler.Response(HttpStatusCode.OK, body)
                     : RouteLastFM(request));
-            var bizLogic = CreateBizLogic(handler);
+            var service = CreateService(handler);
 
-            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await service.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             var song = Assert.Single(songs);
             Assert.Equal("Three Images", song.Name);
@@ -174,9 +174,9 @@ namespace Core.Tests.BizLogics
         [InlineData("{\"similartracks\":{\"track\":[]}}")]
         public async Task GetRecommendedSongs_NoUsableTracks_ReturnsEmptyList(string body)
         {
-            var bizLogic = CreateBizLogic(StubHttpMessageHandler.Returning(HttpStatusCode.OK, body));
+            var service = CreateService(StubHttpMessageHandler.Returning(HttpStatusCode.OK, body));
 
-            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await service.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             Assert.Empty(songs);
         }
@@ -185,9 +185,9 @@ namespace Core.Tests.BizLogics
         public async Task GetRecommendedSongs_SimilarTracksFail_ReturnsEmptyList()
         {
             var handler = StubHttpMessageHandler.Returning(HttpStatusCode.InternalServerError, "<html>down</html>", "text/html");
-            var bizLogic = CreateBizLogic(handler);
+            var service = CreateService(handler);
 
-            var songs = await bizLogic.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
+            var songs = await service.GetRecommendedSongs(new SongAudDModel { Artist = "Queen", Title = "Bohemian Rhapsody" });
 
             Assert.Empty(songs);
         }
