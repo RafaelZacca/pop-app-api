@@ -38,7 +38,7 @@ namespace Core.BizLogics
         /// If recognition fails, the failure is logged once with its cause. Every failure surfaces
         /// as a <see cref="RecognitionFailedException"/>.
         /// </summary>
-        public async Task<SongModel> Recognize(string base64)
+        public async Task<RecognizedSongModel> Recognize(string base64)
         {
             if (!IsValidRecording(base64))
             {
@@ -62,7 +62,7 @@ namespace Core.BizLogics
                 var recommendedSongs = await GetRecommendedSongs(audDSong);
 
                 //Build response
-                var song = new SongModel()
+                var song = new RecognizedSongModel()
                 {
                     Name = audDSong.Title,
                     ArtistName = audDSong.Artist,
