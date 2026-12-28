@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [development]
+  push:
+    branches: [development]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # Cancel superseded runs on pull requests; every push to development gets its own run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Build, test and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Start the .NET 5 SDK container
+        # The SDK image the Dockerfile and the README use. It runs as the runner user, so nothing
+        # in the workspace ends up owned by root, and the workspace and temp folders keep their paths.
+        run: |
+          docker run --detach --name sdk --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp --env DOTNET_CLI_TELEMETRY_OPTOUT=1 --env DOTNET_NOLOGO=1 \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --volume "$RUNNER_TEMP:$RUNNER_TEMP" \
+            --workdir "$GITHUB_WORKSPACE" \
+            mcr.microsoft.com/dotnet/sdk:5.0 sleep infinity
+
+      - name: Restore
+        run: docker exec sdk dotnet restore PopAppApi.sln
+
+      - name: Build
+        run: docker exec sdk dotnet build PopAppApi.sln --no-restore
+
+      - name: Unit tests with coverage
+        run: |
+          docker exec sdk dotnet test PopAppApi.sln --no-build \
+            --collect "XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage/pr"
+
+      - name: Check out the base branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Measure base branch coverage
+        if: github.event_name == 'pull_request'
+        # Uses this branch's test project, which declares the coverage collector, so the base needs
+        # no coverage setup of its own. The base's code and tests are unchanged.
+        run: |
+          cp Core.Tests/Core.Tests.csproj base/Core.Tests/Core.Tests.csproj \
+            && docker exec --workdir "$GITHUB_WORKSPACE/base" sdk dotnet test PopAppApi.sln \
+              --collect "XPlat Code Coverage" --results-directory "$RUNNER_TEMP/coverage/base" \
+            || { echo "::error::Cannot measure the base branch coverage: its build or unit tests failed"; exit 1; }
+
+      - name: Coverage check
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            node .github/scripts/coverage-compare.js "$RUNNER_TEMP/coverage/pr" "$RUNNER_TEMP/coverage/base"
+          else
+            node .github/scripts/coverage-compare.js "$RUNNER_TEMP/coverage/pr"
+          fi

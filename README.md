@@ -30,6 +30,7 @@ This is a PoC, which means this has been developed under the purpose of trying a
 
 ```
 pop-app-api/
+├── .github/            # CI workflow and coverage comparison script
 ├── PopAppApi/          # API project (API.csproj): controllers, startup, appsettings*.json
 ├── Core/               # Business logic, AudD/Last.fm clients and models
 ├── Database/           # Entity models, EF Core context, migrations
@@ -199,6 +200,14 @@ docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:5.0 dotnet t
 
 ---
 
+## ✅ Continuous Integration
+
+Every pull request into `development` and every push to `development` runs the [CI workflow](.github/workflows/ci.yml) in the same `mcr.microsoft.com/dotnet/sdk:5.0` image: `dotnet restore`, `dotnet build`, and the unit tests with line and branch coverage collected by coverlet (`dotnet test --collect "XPlat Code Coverage"`).
+
+On a pull request, the workflow also checks out the base branch and measures its coverage in the same run, with the same command and the pull request's `Core.Tests/Core.Tests.csproj`. It fails if line or branch coverage drops by more than 0.1 percentage points ([`.github/scripts/coverage-compare.js`](.github/scripts/coverage-compare.js)). On `development` it only prints the numbers. Coverage counts every class in the `API`, `Core` and `Database` assemblies, so new code that no test runs lowers it.
+
+---
+
 ## 🔒 Authentication
 
 The API uses JWT tokens. `POST /auth` takes `{ "userName": "...", "password": "..." }`, both required, and returns `200` with `{ "token": "..." }` (the user is created on the first call). It returns `400` ProblemDetails, with `errors` naming the field when one is missing or blank, and without `errors` for a wrong password. Use the returned token in the `Authorization` header of your requests:
@@ -231,6 +240,7 @@ Authorization: Bearer <your-token>
 - `Microsoft.NET.Test.Sdk`
 - `xunit`
 - `xunit.runner.visualstudio`
+- `coverlet.collector`
 
 ---
 
