@@ -23,4 +23,7 @@
     <ProjectReference Include="..\PopAppApi\API.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="QaOnly.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
