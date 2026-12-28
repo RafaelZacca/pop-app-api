@@ -70,7 +70,10 @@ namespace API
             });
 
             // One store for every request, kept in this process's memory: run a single instance of the API.
-            services.AddSingleton(new IdempotencyStore<RecognizedSongModel>(
+            // Built on first use, after Program.Main has validated the idempotency limits, so a bad value is logged and
+            // exits with code 1 instead of crashing here. GetTtl and GetMaxEntries still throw the same message if that
+            // check is ever bypassed.
+            services.AddSingleton(_ => new IdempotencyStore<RecognizedSongModel>(
                 IdempotencySettings.GetTtl(Configuration), IdempotencySettings.GetMaxEntries(Configuration)));
 
             services.AddHealthChecks();

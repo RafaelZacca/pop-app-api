@@ -34,9 +34,9 @@ namespace API
                     webBuilder.UseStartup<Startup>();
                 });
 
-        // Checks the settings that must be valid before the app starts (the JWT key, the database connection string
-        // and the AudD and Last.fm URLs). Runs before any migration. Logs every invalid key in one error entry and
-        // returns false, so they can all be fixed in one pass.
+        // Checks the settings that must be valid before the app starts (the JWT key, the database connection string,
+        // the AudD and Last.fm URLs and the idempotency limits). Runs before any migration. Logs every invalid key in
+        // one error entry and returns false, so they can all be fixed in one pass.
         private static bool HasValidConfiguration(IHost host)
         {
             var configuration = host.Services.GetRequiredService<IConfiguration>();
