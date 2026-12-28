@@ -45,10 +45,18 @@ function readCoverage(dir, label) {
   const totals = {};
   for (const report of reports) {
     const root = /<coverage\s[^>]*>/.exec(fs.readFileSync(report, 'utf8'));
+    if (!root) fail(`No ${label} coverage: ${report} has no <coverage> element`);
     for (const { covered, valid } of METRICS) {
+      const counts = {};
+      // A missing, empty or non-integer count fails instead of reading as 0.
       for (const attribute of [covered, valid]) {
-        const match = root && new RegExp(`\\s${attribute}="(\\d+)"`).exec(root[0]);
-        totals[attribute] = (totals[attribute] || 0) + (match ? Number(match[1]) : 0);
+        const match = new RegExp(`\\s${attribute}="(\\d+)"`).exec(root[0]);
+        if (!match) fail(`No ${label} coverage: ${report} has no valid ${attribute}`);
+        counts[attribute] = Number(match[1]);
+        totals[attribute] = (totals[attribute] || 0) + counts[attribute];
+      }
+      if (counts[covered] > counts[valid]) {
+        fail(`No ${label} coverage: ${report} has ${covered} greater than ${valid}`);
       }
     }
   }
@@ -56,6 +64,9 @@ function readCoverage(dir, label) {
   const percents = {};
   for (const { name, covered, valid } of METRICS) {
     percents[name] = totals[valid] ? (100 * totals[covered]) / totals[valid] : 100;
+    if (!Number.isFinite(percents[name])) {
+      fail(`No ${label} coverage: ${dir} has no valid ${name} counts`);
+    }
   }
   return percents;
 }
