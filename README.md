@@ -128,7 +128,7 @@ docker compose up -d       # start again (schema is re-applied on a fresh volume
 - Real audio recognition needs only AudD and Last.fm keys (`AUDD_KEY`, `LASTFM_KEY`). The API uploads the recording to AudD with the recognition request and doesn't store it, so recognition works on a local run without a public URL.
 - To test recognition locally without keys, set `AUDD_URL` and `LASTFM_URL` in `.env` to a stub HTTP server on the host, e.g. `http://host.docker.internal:<port>/audd/` and `http://host.docker.internal:<port>/lastfm/`. The AudD stub receives a `multipart/form-data` POST with the audio in a `file` part (plus `return` and, when `AUDD_KEY` is set, `api_token`). Leave both blank to use the real services.
 - The API checks its settings at startup and stops with exit code 1 and one error entry naming every invalid key, shown in `docker compose logs api`. The checked settings are `JWT_KEY` (at least 32 bytes in UTF-8), `AUDD_URL` / `LASTFM_URL` (an absolute http or https URL), and on a bare `dotnet run` also `ConnectionStrings:DefaultConnection` (Compose always sets it). With the `restart: unless-stopped` policy, Compose keeps restarting the container (`docker ps` shows `Restarting (1)`, with one `fail:` entry per start). After fixing `.env`, run `docker compose up -d`: it recreates the container with the new values, while `docker compose restart` keeps the old ones.
-- `POST /recognitions` responses: `200` with the song and recommendations (an empty `recommendedSongs` if Last.fm fails), `400` invalid or missing `base64`, `404` no song recognized, `422` audio AudD can't process, `502` recognition service error or unreachable, `504` recognition service timeout. Errors are plain text. Recordings are sent to AudD and never stored or served by the API.
+- `POST /recognitions` responses: `200` with the song (`name`, `artistName`) and `recommendedSongs`, each with `name`, `artistName` and `image` (an empty `recommendedSongs` if Last.fm fails), `400` invalid or missing `base64`, `404` no song recognized, `422` audio AudD can't process, `502` recognition service error or unreachable, `504` recognition service timeout. Errors are plain text. Recordings are sent to AudD and never stored or served by the API.
 - The .NET 5 (end-of-life) and SQL Server images are used as-is for this PoC.
 
 ---
@@ -182,7 +182,7 @@ Swagger UI is at the root of whichever URL the API listens on, e.g. `https://loc
 
 ## 🧪 Tests
 
-Unit tests (xUnit) cover the AudD upload and error handling, the Last.fm error handling, the input checks of `POST /recognitions`, the startup checks of the JWT key, the connection string and the upstream URLs, the `POST /auth` request model, and the generated Swagger document (paths and request schemas):
+Unit tests (xUnit) cover the AudD upload and error handling, the Last.fm error handling, the input checks of `POST /recognitions`, the startup checks of the JWT key, the connection string and the upstream URLs, the `POST /auth` request model, and the generated Swagger document (paths, request schemas and the recognition response):
 ```bash
 dotnet test PopAppApi.sln
 ```

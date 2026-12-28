@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Web;
 using Xunit;
@@ -87,6 +88,12 @@ namespace Core.Tests.BizLogics
             Assert.Empty(bizLogic.Deleted);
         }
 
+        /// <summary>Serializes the way <c>AddControllers()</c> does by default: camelCase, nulls written.</summary>
+        private static JsonElement AsApiJson(object value)
+        {
+            return JsonDocument.Parse(JsonSerializer.Serialize(value, new JsonSerializerOptions(JsonSerializerDefaults.Web))).RootElement;
+        }
+
         [Fact]
         public async Task Success_UploadsTheDecodedRecordingAndStoresNothing()
         {
@@ -96,11 +103,32 @@ namespace Core.Tests.BizLogics
             var song = await bizLogic.Recognize(Recording);
 
             Assert.Equal("Bohemian Rhapsody", song.Name);
+            Assert.Equal("Queen", song.ArtistName);
             Assert.Equal("Killer Queen", Assert.Single(song.RecommendedSongs).Name);
             AssertStoredNothing(bizLogic);
             Assert.Empty(Problems());
             var file = Assert.Single(Assert.Single(audD.RequestParts), part => part.Name == "file");
             Assert.Equal(Convert.FromBase64String(Recording), file.Bytes);
+        }
+
+        [Fact]
+        public async Task Success_ResponseHasNoTopLevelImage()
+        {
+            var bizLogic = Create(StubHttpMessageHandler.Returning(HttpStatusCode.OK, SuccessBody));
+
+            var json = AsApiJson(await bizLogic.Recognize(Recording));
+
+            Assert.Equal(new[] { "name", "artistName", "recommendedSongs" }, json.EnumerateObject().Select(property => property.Name));
+            Assert.Equal("Bohemian Rhapsody", json.GetProperty("name").GetString());
+            Assert.Equal("Queen", json.GetProperty("artistName").GetString());
+
+            var recommended = Assert.Single(json.GetProperty("recommendedSongs").EnumerateArray());
+            Assert.Equal("Killer Queen", recommended.GetProperty("name").GetString());
+            Assert.Equal("Queen", recommended.GetProperty("artistName").GetString());
+            var image = recommended.GetProperty("image");
+            Assert.Equal(JsonValueKind.Null, image.GetProperty("url").ValueKind);
+            Assert.Equal(200, image.GetProperty("width").GetInt32());
+            Assert.Equal(200, image.GetProperty("height").GetInt32());
         }
 
         [Fact]
@@ -113,6 +141,9 @@ namespace Core.Tests.BizLogics
             var song = await bizLogic.Recognize(Recording);
 
             Assert.Empty(song.RecommendedSongs);
+            var json = AsApiJson(song);
+            Assert.False(json.TryGetProperty("image", out _));
+            Assert.Empty(json.GetProperty("recommendedSongs").EnumerateArray());
             AssertStoredNothing(bizLogic);
             var warning = Assert.Single(Problems());
             Assert.Contains("Last.fm recommendations are unavailable", warning.Message);
