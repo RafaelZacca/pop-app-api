@@ -57,6 +57,7 @@ namespace API.Controllers
         }
 
         [HttpPost]
+        [ProducesResponseType(typeof(RecognizedSongModel), (int)HttpStatusCode.OK)]
         public async Task<IActionResult> Recognize([FromBody] RecognitionRequestModel request)
         {
             try

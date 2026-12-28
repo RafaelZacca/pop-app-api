@@ -76,7 +76,7 @@ namespace Core.Tests.API
         {
             var document = GetDocument();
 
-            Assert.Equal(new[] { "AuthRequestModel", "RecognitionRequestModel" }, document.Components.Schemas.Keys.OrderBy(name => name));
+            Assert.Equal(new[] { "AuthRequestModel", "ImageModel", "RecognitionRequestModel", "RecognizedSongModel", "SongModel" }, document.Components.Schemas.Keys.OrderBy(name => name));
         }
 
         [Fact]
@@ -105,6 +105,31 @@ namespace Core.Tests.API
             Assert.Equal("base64", property.Key);
             Assert.Equal("string", property.Value.Type);
             Assert.Equal(new[] { "base64" }, schema.Required);
+        }
+
+        [Fact]
+        public void RecognitionsPost_OkResponseReferencesRecognizedSongModel()
+        {
+            var content = GetDocument().Paths["/Recognitions"].Operations[OperationType.Post].Responses["200"].Content;
+
+            Assert.NotEmpty(content);
+            Assert.Contains("application/json", content.Keys);
+            Assert.All(content.Values, mediaType => Assert.Equal("RecognizedSongModel", mediaType.Schema.Reference.Id));
+        }
+
+        [Fact]
+        public void RecognizedSongModel_HasNoImageAndRecommendationsKeepIt()
+        {
+            var schemas = GetDocument().Components.Schemas;
+
+            var recognized = schemas["RecognizedSongModel"];
+            Assert.Equal(new[] { "artistName", "name", "recommendedSongs" }, recognized.Properties.Keys.OrderBy(name => name));
+            var recommendedSongs = recognized.Properties["recommendedSongs"];
+            Assert.Equal("array", recommendedSongs.Type);
+            Assert.Equal("SongModel", recommendedSongs.Items.Reference.Id);
+
+            Assert.Equal("ImageModel", schemas["SongModel"].Properties["image"].Reference.Id);
+            Assert.Equal(new[] { "height", "url", "width" }, schemas["ImageModel"].Properties.Keys.OrderBy(name => name));
         }
     }
 }
